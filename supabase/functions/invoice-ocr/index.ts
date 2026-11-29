@@ -5,12 +5,12 @@
 // 部署（Supabase 控制台 → Edge Functions → 新建 invoice-ocr，粘贴本文件）：
 //   1. Settings → Edge Functions → Secrets 新增 ANTHROPIC_API_KEY（你在 console.anthropic.com 建的 key；绝不要写进代码/仓库）。
 //   2. 「Verify JWT」保持关闭（本函数自己验证登录令牌，和 send-order-push 一样）。
-// 安全：只有已登录、active、且岗位有进货权限的账号能用（员工/中央员工不行）；图片限 6MB；每账号每分钟 6 次；每人每天 35 次、全公司每天 250 次（存 erp_store 的 erpv2:ocrusage:<马来西亚日期>）；CORS 只允许 ERP 网址；
+// 安全：只有已登录、active、且岗位有进货权限的账号能用（员工/中央员工不行）；图片限 6MB；每账号每分钟 6 次；每人每天 35 次、全公司每天 250 次（存 erp_store 的 erpv2:ocrusage:<马来西亚日期>；只有「成功读懂」才算一次，失败不算）；CORS 只允许 ERP 网址；
 //       GET ?health=1 只检查设定，不会调用 Claude。
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 // 部署版本标记：打开 ?health=1 能看到。网页端改了函数就把这个号码 +1，业主就能看出云端贴的是不是最新版
-const FN_VER = "1111mk178";
+const FN_VER = "1111mk180";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -137,9 +137,6 @@ Deno.serve(async (req) => {
 7. supplierMatch：先看发票抬头/印章/Logo 判断卖方，再对照下面的供应商清单（名字前面的括号是中文简称，例如 (菜)、(松)、(马友啦啦苏东)）；手写单没有抬头时，看货品属于哪一家（例如手写「马友」就是卖鱼的那家）。拿不准就填 null，不要乱猜。每行的 match 必须从你选中的那家供应商的品项里复制。
 ${supplier && !sups.length ? "这张单预计来自供应商：" + supplier + "\n" : ""}${sups.length ? "供应商清单和各自的库存品名（一行一个）：\n" + catalogText : "库存品名清单（一行一个）：\n" + (items.join("\n") || "（无）")}`;
 
-  // 要调用 Claude 了（会产生费用）：先记一次数，图片无效等前面就挡掉的不算
-  usage.users[who.email] = usage.mine + 1; usage.total += 1;
-  await supabase.from("erp_store").upsert({ key: usageKey(), value: { total: usage.total, users: usage.users }, updated_at: new Date().toISOString() });
   let r: Response;
   try {
     r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -166,6 +163,9 @@ ${supplier && !sups.length ? "这张单预计来自供应商：" + supplier + "\
   let out: any = null;
   try { out = m ? JSON.parse(m[0]) : null; } catch (_e) { out = null; }
   if (!out || !Array.isArray(out.lines)) return reply(req, { error: "unreadable", message: "没能读懂这张单，请拍清楚一点再试" }, 422);
+  // 成功读懂了才记一次数（拍不清、识别失败、连不上都不占额度；超过上限的挡在前面，已经检查过）。重新读一次最新的计数再 +1，减少两个人同时用时漏记。
+  { const u2 = await readUsage(who.email); u2.users[who.email] = u2.mine + 1; u2.total += 1;
+    await supabase.from("erp_store").upsert({ key: usageKey(), value: { total: u2.total, users: u2.users }, updated_at: new Date().toISOString() }); }
   const num = (v: unknown) => (v === null || v === undefined || v === "" || isNaN(+(v as number))) ? null : +v;
   const itemSet = new Set(items);
   const lines = out.lines.slice(0, 120).map((l: any) => {
