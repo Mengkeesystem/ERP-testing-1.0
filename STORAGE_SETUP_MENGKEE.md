@@ -5,25 +5,22 @@
 ## 一步搞定（在 Supabase → SQL Editor 贴上运行）
 
 ```sql
--- 1) 建收据储存桶 receipts（私有）
+-- 建收据储存桶 receipts（私有）。只建桶，不装权限规则。
 insert into storage.buckets (id, name, public)
   values ('receipts','receipts', false)
   on conflict (id) do nothing;
 
--- 2) 允许已登录用户 上传 / 读取 / 更新 / 删除 receipts 桶
+-- 清掉早期版本留下的「任何登录的人都能读写」宽松规则（如果还在的话）
 drop policy if exists "receipts authed all" on storage.objects;
-create policy "receipts authed all"
-  on storage.objects for all
-  to authenticated
-  using (bucket_id = 'receipts')
-  with check (bucket_id = 'receipts');
 ```
+
+**建完桶之后，一定要再跑一次 `store-lock.sql`**（Supabase → SQL Editor）。它会给这个桶装上权限规则：
+有「应付账款」权限的岗位（执行董事、人事经理、运营经理、店面经理、店长、厨师长、中央经理）才能看和上传，
+删除只给执行董事、人事经理、运营经理。没跑这一步，别人读不到也传不上收据（安全的默认）。
+跑完后用「安全检查」确认：付款收据规则应该是 4 条。
 
 看到 Success 就完成。之后店长在付款时上传的收据会自动存到：
 `receipts / <分店> / <供应商> / <年-月> / <时间>.jpg`
-
-> ⚠️ 上面这条策略是「只要登录过就能读写」，正式上线前记得再跑一次
-> `security-hardening.sql`，会把这条收紧成「只有白名单里的人」才能读写。
 
 > 桶设为**私有**；网页查看收据时用「限时签名链接」打开，外人拿不到。
 > 若没做这步，系统会自动退回把收据**内嵌**存在资料里（仍可用，只是较占空间）。
