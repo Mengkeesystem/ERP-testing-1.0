@@ -416,7 +416,10 @@ html.ui2[data-theme="cn"]{
   --font-head:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",serif;--font-num:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
 }
 html.ui2 body{font-family:var(--font-body);font-size:14px;-webkit-font-smoothing:antialiased;}
-#shell{display:contents;}   /* 电脑版：不影响排版，页面照旧整页滚动 */
+#shell{display:contents;}
+/* 手机：左边菜单打开时要盖在底部「总览」导航条上面（侧栏在 #shell 里面，#shell 是 fixed 自成一层，导航条在它外面，以前导航条会盖住菜单底部的「设置」） */
+@media(max-width:760px){html.ui2.menu-open #shell{z-index:90;}}
+   /* 电脑版：不影响排版，页面照旧整页滚动 */
 @media print{html.ui2,html.ui2 body{height:auto!important;overflow:visible!important;}html.ui2 #shell{position:static!important;overflow:visible!important;padding-bottom:0!important;}}
 html.ui2 .ic{display:inline-flex;align-items:center;vertical-align:-.2em;}
 html.ui2 .dotc{display:inline-block;width:.62em;height:.62em;border-radius:50%;vertical-align:.04em;margin-right:.2em;}
@@ -1523,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk179";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk181";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2614,7 +2617,8 @@ function auditLog(act,detail,oldv,newv){
 function can(p){return ROLES[curRole].can.includes(p);}
 // 作业中心(proc)只要拥有任一子作业权限即可进入；子页与页面级访问统一由 pageAllowed 判定
 function hasAnyOp(){return ['proc','transfer','waste','ent','stock'].some(p=>can(p));}
-function pageAllowed(p){if(p==='proc')return hasAnyOp();if(p==='monthly'||p==='variance'||p==='menueng')return can('report');if(p==='expiry')return can('inv');if(p==='budget')return can('opex');if(p==='stockled')return can('inv');if(p==='health'||p==='notif')return can('dash')||can('proc');if(p==='rank')return !!ROLES[curRole].allBranch&&can('report');if(p==='opexm')return can('opex');if(p==='payrun'||p==='payroll')return PAYROLL_ON&&can('payroll');if(p==='orderinv')return ['owner','area','hrmgr','manager','headchef'].includes(curRole);if(typeof PROC_SUB!=='undefined'&&PROC_SUB[p])return can(PROC_SUB[p]);return can(p);}
+function pageAllowed(p){if(p==='settings')return true;   /* 所有人都能进「设置」；没有 settings 权限的人只看到「界面风格与音效」(pgSettingsLite) */
+  if(p==='proc')return hasAnyOp();if(p==='monthly'||p==='variance'||p==='menueng')return can('report');if(p==='expiry')return can('inv');if(p==='budget')return can('opex');if(p==='stockled')return can('inv');if(p==='health'||p==='notif')return can('dash')||can('proc');if(p==='rank')return !!ROLES[curRole].allBranch&&can('report');if(p==='opexm')return can('opex');if(p==='payrun'||p==='payroll')return PAYROLL_ON&&can('payroll');if(p==='orderinv')return ['owner','area','hrmgr','manager','headchef'].includes(curRole);if(typeof PROC_SUB!=='undefined'&&PROC_SUB[p])return can(PROC_SUB[p]);return can(p);}
 function firstAllowedPage(){const order=['dash','attend','leave','hr','schedule','sales','inv','proc','ck','stock','opex','ap','bom','report','settings'];for(const p of order)if(pageAllowed(p))return p;return 'dash';}
 function canW(p){if(isAgg())return false;if((p==='payroll'||p==='payrun')&&ROLES[curRole].salaryLock)return false;return can(p);} // 汇总视图只读；店面经理薪资只读(锁死)
 function renderTop(){
@@ -2693,6 +2697,11 @@ function renderSidebar(){
   document.getElementById('sidebar').innerHTML=html;
 }
 function toggleSide(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('backdrop').classList.toggle('show');}
+
+/* 菜单打开（或正被手指拉出来）时给 <html> 加 menu-open，让菜单盖过底部导航条 */
+(function(){const sb=document.getElementById('sidebar');if(!sb||!window.MutationObserver)return;
+  const upd=()=>{const on=sb.classList.contains('open')||!!sb.style.transform;document.documentElement.classList.toggle('menu-open',on);};
+  new MutationObserver(upd).observe(sb,{attributes:true,attributeFilter:['class','style']});upd();})();
 
 /* ============ 手势：从左边缘往右滑 / 手机「返回」＝ 打开菜单（mk105）============
    以前：iPhone 从左边往右滑＝浏览器「上一页」，会跳出系统；Android 返回键/手势一样。
@@ -5836,7 +5845,23 @@ function pgStockLed(embedded){
     ${types}${list||`<div class="empty">${zh?'这段时间没有记录':'No records'}</div>`}
     ${rows.length>300?`<div class="mini" style="text-align:center;">${zh?`只显示最新 300 条，共 ${rows.length} 条；用上面的筛选缩小范围`:''}</div>`:''}`;
 }
+/* 「界面风格 + 音效」的内容：完整设置页和「只有这一项」的简版设置页共用 */
+function settingsThemeHTML(){return `
+    <div class="mini">${LANG==="zh"?"选一个你喜欢的外观，马上生效；只影响这台手机/电脑，不影响别人。":"Pick a look. Applies instantly; this device only."}</div>
+    <div style="display:grid;gap:8px;margin-top:10px;">${Object.entries(UI2_THEMES).map(([k,t])=>`
+      <button class="card" style="text-align:left;padding:11px 12px;cursor:pointer;display:flex;align-items:center;gap:12px;${ui2Theme()===k?'border:2px solid var(--brand);':''}" onclick="setTheme('${k}')">
+        <span style="display:flex;flex:none;border-radius:8px;overflow:hidden;border:1px solid var(--line);">${t.sw.map(c=>`<span style="width:16px;height:34px;background:${c};display:block;"></span>`).join('')}</span>
+        <span style="flex:1;min-width:0;"><b style="font-size:14px;">${LANG==="zh"?t.zh:t.en}</b>${ui2Theme()===k?` <span class="pill p-g">${LANG==="zh"?"使用中":"Active"}</span>`:''}<div class="mini" style="margin-top:2px;">${t.desc}</div></span>
+      </button>`).join('')}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;"><div><b>${LANG==="zh"?"音效":"Sound effects"}</b><div class="mini">${LANG==="zh"?"机械风：键盘 click；中式风：麻将「啪」；Default：鲤鱼跃龙门的水花声。":"Mech: clicks. Chinese: fireworks."}</div></div>
+      <button class="btn ${sfxOn()?'brand':'ghost'} sm" onclick="setSfx(${sfxOn()?'false':'true'})">${sfxOn()?(LANG==="zh"?"开":"On"):(LANG==="zh"?"关":"Off")}</button></div>
+  `;}
+/* 没有「系统设置」权限的人（员工、店长等）进设置页：只看得到界面风格和音效，其他（岗位权限、账号权限、白名单、员工操作监察、版本、数据存储）一律不显示、也不会去组装 */
+function pgSettingsLite(){const zh=LANG==="zh";
+  return `<div class="fb"><h2 class="h" style="margin:0;">${zh?"界面风格与音效":"Look & sound"}</h2></div>
+  <div class="card" style="padding:14px;">${settingsThemeHTML()}</div>`;}
 function pgSettings(){
+  if(!can('settings'))return pgSettingsLite();
   const x=d();const zh=LANG==="zh";
   _spCol=[];
   const roleBody=`<div class="card" style="padding:12px;margin-bottom:12px;">
@@ -5849,16 +5874,7 @@ function pgSettings(){
     <div class="mini" style="margin-top:6px;">${LANG==="zh"?"系统每隔几分钟、或从背景切回前台时会自动检查新版本；侦测到时所有账号都会响铃+跳出强制更新窗，必须按确认更新才能继续使用。":"Auto-checks every few minutes and on resume; when found, all accounts get a chime + forced update prompt."}</div>
     <button class="btn ghost sm" style="margin-top:8px;" onclick="checkForUpdate(true)">🔄 ${LANG==="zh"?"手动检查更新":"Check now"}</button>
   `)}`;
-  const themeBody=`${settingsPanel(LANG==="zh"?"界面风格":"Interface",`
-    <div class="mini">${LANG==="zh"?"选一个你喜欢的外观，马上生效；只影响这台手机/电脑，不影响别人。":"Pick a look. Applies instantly; this device only."}</div>
-    <div style="display:grid;gap:8px;margin-top:10px;">${Object.entries(UI2_THEMES).map(([k,t])=>`
-      <button class="card" style="text-align:left;padding:11px 12px;cursor:pointer;display:flex;align-items:center;gap:12px;${ui2Theme()===k?'border:2px solid var(--brand);':''}" onclick="setTheme('${k}')">
-        <span style="display:flex;flex:none;border-radius:8px;overflow:hidden;border:1px solid var(--line);">${t.sw.map(c=>`<span style="width:16px;height:34px;background:${c};display:block;"></span>`).join('')}</span>
-        <span style="flex:1;min-width:0;"><b style="font-size:14px;">${LANG==="zh"?t.zh:t.en}</b>${ui2Theme()===k?` <span class="pill p-g">${LANG==="zh"?"使用中":"Active"}</span>`:''}<div class="mini" style="margin-top:2px;">${t.desc}</div></span>
-      </button>`).join('')}</div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;"><div><b>${LANG==="zh"?"音效":"Sound effects"}</b><div class="mini">${LANG==="zh"?"机械风：键盘 click；中式风：麻将「啪」；Default：鲤鱼跃龙门的水花声。":"Mech: clicks. Chinese: fireworks."}</div></div>
-      <button class="btn ${sfxOn()?'brand':'ghost'} sm" onclick="setSfx(${sfxOn()?'false':'true'})">${sfxOn()?(LANG==="zh"?"开":"On"):(LANG==="zh"?"关":"Off")}</button></div>
-  `)}`;
+  const themeBody=`${settingsPanel(LANG==="zh"?"界面风格":"Interface",settingsThemeHTML())}`;
   const acctBody=`${accountPermsSection()}`;
   const wlBody=`${whitelistHTML()}`;
   const audBody=`${auditMonitorHTML()}`;
