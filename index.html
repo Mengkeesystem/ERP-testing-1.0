@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk185";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk186";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -6670,9 +6670,10 @@ async function dvCopyPrev(sup,dt){
   if(!confirm((LANG==="zh"?`把 ${prev} 的进货（数量和单价）复制到 ${dt}？已经填了的品项不会被覆盖。`:`Copy ${prev} to ${dt}? Filled items are kept.`)))return;
   const src=arr.filter(r=>r.supplier===sup&&r.date===prev).slice();
   for(const r of src){if(gridRec('purchase',sup,r.cid,dt))continue;
-    if((+r.unitPrice||0)>0)await setGridCell('purchase',sup,r.cid,dt,'price',r.unitPrice);
+    // 先设重量/数量（建立记录），最后才设单价：以前先设单价，记录因数量=0 被删，单价就丢了
     if((+r.weight||0)>0)await setGridCell('purchase',sup,r.cid,dt,'weight',r.weight);
-    await setGridCell('purchase',sup,r.cid,dt,'qty',r.qty);}
+    await setGridCell('purchase',sup,r.cid,dt,'qty',r.qty);
+    if((+r.unitPrice||0)>0)await setGridCell('purchase',sup,r.cid,dt,'price',r.unitPrice);}
   render();
 }
 window._meDate='';
@@ -6883,7 +6884,7 @@ function invForceScan(){const p=window._invPending;if(!p)return closeM();window.
 function invSupChange(v){_inv.sup=v;_inv.supAuto=false;invMatchLines(_inv.lines,v);invReview();}
 function invReview(){
   const zh=LANG==="zh",v=_inv,sup=v.sup,cat=sup?ensureGridCat(sup):[];
-  const opts=sel=>`<option value="">${zh?'— 不导入 —':'— skip —'}</option>`+cat.map(c=>`<option value="${oEsc(c.cid)}" ${c.cid===sel?'selected':''}>${oEsc(c.name)}</option>`).join('');
+  const opts=sel=>`<option value="">${sel?(zh?'— 不导入 —':'— skip —'):(zh?'没认出，请先选品项':'Not matched — pick an item')}</option>`+cat.map(c=>`<option value="${oEsc(c.cid)}" ${c.cid===sel?'selected':''}>${oEsc(c.name)}</option>`).join('');
   const fish=sup&&FISH_SUPPLIERS.includes(sup);
   const rows=v.lines.map((l,i)=>`<div class="odc ${l.on?'':'inv-off'}" id="ivr-${i}">
     <div class="odc-h"><label class="inv-ck"><input type="checkbox" ${l.on?'checked':''} onchange="invSet(${i},'on',this.checked)"><span class="odc-n">${oEsc(l.name)}${l.unit?` <span class="mini">${oEsc(l.unit)}</span>`:''}</span></label></div>
