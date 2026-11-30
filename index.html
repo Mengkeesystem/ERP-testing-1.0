@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk181";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk182";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -5845,6 +5845,17 @@ function pgStockLed(embedded){
     ${types}${list||`<div class="empty">${zh?'这段时间没有记录':'No records'}</div>`}
     ${rows.length>300?`<div class="mini" style="text-align:center;">${zh?`只显示最新 300 条，共 ${rows.length} 条；用上面的筛选缩小范围`:''}</div>`:''}`;
 }
+/* 「手机通知」：设置页里的开启/登记按钮（以前这个按钮只藏在「订单进度」和「调拨申请」的弹窗里，很难找）。iPhone 要先「加到主屏幕」，并且一定要用手点这个按钮，系统才会弹出「允许通知」 */
+function settingsNotifHTML(){const zh=LANG==="zh";
+  if(!('Notification'in window))return `<div class="mini">${zh?'这个浏览器不支持通知。iPhone 请先用 Safari 打开，点分享按钮 →「加入主屏幕」，再从主屏幕的图标打开 App。':'Notifications are not supported in this browser.'}</div>`;
+  const perm=Notification.permission;
+  const permTxt=perm==='granted'?(zh?'✅ 通知已允许':'✅ allowed'):perm==='denied'?(zh?'❌ 通知被拒绝（要去手机「设置 → 通知」里把这个 App 打开）':'❌ denied'):(zh?'尚未开启':'not set');
+  const roleOk=XFER_ROLES.includes(curRole);
+  return `<div class="mini">${zh?'新订单、调拨申请、订货单进度，关掉 App 也能收到提醒。每部手机要自己开一次。':'Get alerts even when the app is closed. Enable once per phone.'}</div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;">
+      ${roleOk?`<button class="btn brand sm" onclick="reqNotify()">🔔 ${zh?'开启 / 登记本机通知':'Enable / register this device'}</button>`:''}
+      <span class="mini" id="notifStatus">${roleOk?permTxt:(zh?'你的岗位目前不接收后台推送':'Not available for your role')}</span></div>
+    <div class="mini" style="margin-top:10px;">${zh?'iPhone：要先用 Safari 打开本网站 → 点分享按钮 →「加入主屏幕」，然后从主屏幕的图标打开 App，再点上面的按钮，选「允许」。':'iPhone: add this site to the Home Screen first, open it from there, then tap the button and choose Allow.'}</div>`;}
 /* 「界面风格 + 音效」的内容：完整设置页和「只有这一项」的简版设置页共用 */
 function settingsThemeHTML(){return `
     <div class="mini">${LANG==="zh"?"选一个你喜欢的外观，马上生效；只影响这台手机/电脑，不影响别人。":"Pick a look. Applies instantly; this device only."}</div>
@@ -5859,7 +5870,9 @@ function settingsThemeHTML(){return `
 /* 没有「系统设置」权限的人（员工、店长等）进设置页：只看得到界面风格和音效，其他（岗位权限、账号权限、白名单、员工操作监察、版本、数据存储）一律不显示、也不会去组装 */
 function pgSettingsLite(){const zh=LANG==="zh";
   return `<div class="fb"><h2 class="h" style="margin:0;">${zh?"界面风格与音效":"Look & sound"}</h2></div>
-  <div class="card" style="padding:14px;">${settingsThemeHTML()}</div>`;}
+  <div class="card" style="padding:14px;">${settingsThemeHTML()}</div>
+  <div class="fb" style="margin-top:14px;"><h2 class="h" style="margin:0;">${zh?"手机通知":"Notifications"}</h2></div>
+  <div class="card" style="padding:14px;">${settingsNotifHTML()}</div>`;}
 function pgSettings(){
   if(!can('settings'))return pgSettingsLite();
   const x=d();const zh=LANG==="zh";
@@ -5896,6 +5909,7 @@ function pgSettings(){
     {k:'role',t:zh?'当前角色权限':'Role permissions',d:zh?'各岗位能进哪些模块':'What each role can open',h:roleBody},
     pVer&&{k:'ver',t:zh?'版本更新':'App version',d:'v'+BUILD,h:pVer.body},
     pTh&&{k:'theme',t:zh?'界面风格与音效':'Look & sound',d:(UI2_THEMES[ui2Theme()]||{}).zh||'',h:pTh.body},
+    {k:'notif',t:zh?'手机通知':'Notifications',d:('Notification'in window&&Notification.permission==='granted')?(zh?'已允许':'Allowed'):(zh?'尚未开启':'Not set'),h:settingsNotifHTML()},
     pAcc&&{k:'acc',t:zh?'账号权限':'Account permissions',d:zh?'管理各岗位可访问的模块':'Manage role access',h:pAcc.body},
     pWl&&{k:'wl',t:strip(pWl.title)||(zh?'员工账号白名单':'Account whitelist'),d:zh?'谁能登录、岗位与分店':'Who can sign in',h:pWl.body},
     pAud&&{k:'aud',t:zh?'员工操作监察':'Activity monitor',d:zh?'跨分店操作记录':'Cross-branch audit',h:pAud.body},
