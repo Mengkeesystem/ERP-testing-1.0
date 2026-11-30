@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk182";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk183";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2157,6 +2157,8 @@ async function saveCkOrder(){
    erp_req_guard 保证：新申请只能是 pending、只有被申请店（或执行董事/人事经理/运营经理）能批准/拒绝、批准后不能再改。 */
 const XFER_APPROVE_ROLES=['owner','hrmgr','area','outletmgr','manager','headchef','ckmgr'];
 const XFER_ROLES=XFER_APPROVE_ROLES.concat(['ckstaff']);
+/* 能「开启手机通知」的岗位：调拨相关岗位 + 普通员工（员工目前会收到「新版本上线」；新订单/调拨/订货单进度本来就不发给员工）。注意：不要把 staff 加进 XFER_ROLES，否则员工会多出调拨小铃铛 */
+const PUSH_ROLES=XFER_ROLES.concat(['staff']);
 let XREQ=[], _xreqPollT=null, _xreqSig='', _xferInboxOpen=false, _xferSyncing=false;
 function xferActive(){return XFER_ROLES.includes(realRole());}
 function xferKey(r){return 'erpv2:req:'+r.reqBy+':'+r.counter+':'+r.id;}
@@ -4845,7 +4847,7 @@ async function enablePushSub(){
   try{
     if(!('serviceWorker'in navigator)||!('PushManager'in window))return{ok:false,reason:'unsupported'};
     if(!VAPID_PUBLIC||!AUTH())return{ok:false,reason:'nocloud'};
-    if(!XFER_ROLES.includes(curRole))return{ok:false,reason:'role'};
+    if(!PUSH_ROLES.includes(curRole))return{ok:false,reason:'role'};
     if(!('Notification'in window)||Notification.permission!=='granted')return{ok:false,reason:'perm'};
     const reg=_swReg||await navigator.serviceWorker.ready;
     const want=urlB64ToUint8Array(VAPID_PUBLIC);
@@ -5850,7 +5852,7 @@ function settingsNotifHTML(){const zh=LANG==="zh";
   if(!('Notification'in window))return `<div class="mini">${zh?'这个浏览器不支持通知。iPhone 请先用 Safari 打开，点分享按钮 →「加入主屏幕」，再从主屏幕的图标打开 App。':'Notifications are not supported in this browser.'}</div>`;
   const perm=Notification.permission;
   const permTxt=perm==='granted'?(zh?'✅ 通知已允许':'✅ allowed'):perm==='denied'?(zh?'❌ 通知被拒绝（要去手机「设置 → 通知」里把这个 App 打开）':'❌ denied'):(zh?'尚未开启':'not set');
-  const roleOk=XFER_ROLES.includes(curRole);
+  const roleOk=PUSH_ROLES.includes(curRole);
   return `<div class="mini">${zh?'新订单、调拨申请、订货单进度，关掉 App 也能收到提醒。每部手机要自己开一次。':'Get alerts even when the app is closed. Enable once per phone.'}</div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;">
       ${roleOk?`<button class="btn brand sm" onclick="reqNotify()">🔔 ${zh?'开启 / 登记本机通知':'Enable / register this device'}</button>`:''}
