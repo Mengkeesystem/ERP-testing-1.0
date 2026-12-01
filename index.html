@@ -1527,7 +1527,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk210";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk211";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -3522,7 +3522,7 @@ function pgDash(){
     <div class="row tot"><span>= ${LANG==="zh"?"月净利 Net":"Net"}</span><span class="${mp.net>=0?'pos':'r-neg'}">${money(mp.net)}</span></div>
     <div class="row"><span>${LANG==="zh"?"成本率 / 毛利率 / 净利率":"Food/GM/Net%"}</span><b style="color:${cpc}">${mp.foodPct.toFixed(1)}% / ${mp.margin.toFixed(1)}% / ${mp.netPct.toFixed(1)}%</b></div>
   </div>
-  <button class="btn ghost block sm" style="margin:8px 0 4px;" onclick="nav('monthly')">📅 ${LANG==="zh"?"打开月度核算（9月对9月，按月锁定）":"Open Monthly Costing"}</button>`;})()}
+  <button class="btn ghost block sm" style="margin:8px 0 4px;" onclick="nav('monthly')">📅 ${LANG==="zh"?"打开月度核算":"Open Monthly Costing"}</button>`;})()}
   <h2 class="h">📋 ${LANG==="zh"?"损益表":"P&L Statement"} <span class="tag">${rangeLabel[dashRange]||""}</span></h2>
   <div class="pl">
     <div class="row"><span>${LANG==="zh"?"POS 含税营业额":"POS Gross Sales"}</span><b>${money(f.gross)}</b></div>
