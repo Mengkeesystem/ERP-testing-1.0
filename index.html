@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk200";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk201";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -6435,7 +6435,11 @@ function openM(type,editId){
       <button class="btn block brand" onclick="saveEmp()">${LANG==="zh"?"保存员工":"Save"}</button>`,
     opex:`<h3>✎ ${LANG==="zh"?"编辑运营开销":"Edit OpEx"} <span class="tag">${monthLabel2(costMonth)}</span> <span class="x" onclick="closeM()">×</span></h3>
       <div class="hint" style="margin-bottom:6px;">${LANG==="zh"?"仅修改本月（"+monthLabel2(costMonth)+"）的开销，其他月份不受影响。营销/维修/Wi-Fi/垃圾清理/POS月租/会计费/维修杂项这7项已改成实时读取「运营开销记录」，这里不能改，要去那边加/改记录。":"Edits this month only. Marketing/Maintenance/Misc items are live from the OpEx Log and can't be edited here."}</div>
-      ${(function(){const e=Object.entries(curOpex(costMonth));if(!e.some(x=>x[0]==='eis')){const i=e.findIndex(x=>x[0]==='socso');e.splice(i>=0?i+1:0,0,['eis',0]);}return e;})().map(([k,v])=>{const fromLog=typeof OPEXLOG_CATS!=='undefined'&&OPEXLOG_CATS.some(c=>c[0]===k);const au=opexIsAuto(k);const md=labourMode(curOpex(costMonth),costMonth);const av=au?opexAutoVal(curOpex(costMonth),costMonth,k):0;return `${k==='epf'?`<div class="fr" style="margin-top:10px;"><label>${LANG==='zh'?'EPF / SOCSO / EIS / 人头税 怎么算':'Statutory costs'}</label><input type="hidden" id="ox_mode" value="${md}"><div class="seg"><button type="button" id="oxmb_auto" class="${md==='auto'?'active':''}" onclick="labourModeUI('auto')">${LANG==='zh'?'自动（按马来西亚 %）':'Auto'}</button><button type="button" id="oxmb_manual" class="${md==='manual'?'active':''}" onclick="labourModeUI('manual')">${LANG==='zh'?'手动（自己算了填）':'Manual'}</button></div></div>`:''}<div class="fr"><label>${OPEX_ZH[k]&&LANG==='zh'?OPEX_ZH[k]+' · ':''}${k}${fromLog?' （来自开销记录，不能在此改）':''}</label><input id="ox_${k}" type="number" data-stored="${au?(+v||0):''}" value="${fromLog?opexEffective(curOpex(costMonth),costMonth,k):(au&&md==='auto'?av.toFixed(2):v)}" ${(fromLog||(au&&md==='auto'))?'disabled':''}></div>${k==='levy'?`<div class="fr"><label>${LANG==='zh'?'外劳人数（自动模式：人头税＝人数×RM154/月）':'Foreign workers'}</label><input id="ox_foreign" type="number" inputmode="numeric" min="0" step="1" value="${+(((d().labourCfg||{})[costMonth]||{}).foreign)||''}" ${md==='manual'?'disabled':''}></div>`:''}`;}).join('')}
+      ${(function(){/* 顺序和「运营开销」页一样：人工成本 → 租金 → 水电 → 耗材 → 营销 → 维修 → 日常杂费，每组有小标题；不在清单里的旧项目放最后 */
+      const zh=LANG==='zh',base=curOpex(costMonth)||{};
+      const G=[[zh?'人工成本':'Labour',['salaries','epf','socso','eis','levy','ot']],[zh?'租金':'Rent',['rent','commission']],[zh?'水电':'Utilities',['electricity','water']],[zh?'耗材（煤气·洗碗水·复印卷纸）':'Consumables',['gas','dish','paper','cons']],[zh?'营销与广告费':'Marketing',['marketing']],[zh?'维修与保养':'Maintenance',['maintenance']],[zh?'日常杂费':'Misc',['wifi','rubbish','possaas','accounting','repair']]];
+      const used=new Set(),e=[];G.forEach(([g,ks],i)=>{e.push(['#'+i,g]);ks.forEach(k=>{used.add(k);e.push([k,+base[k]||0]);});});
+      Object.keys(base).filter(k=>!used.has(k)).forEach(k=>e.push([k,base[k]]));return e;})().map(([k,v])=>{if(k[0]==='#')return `<h4 style="margin:16px 0 4px;font-size:14px;color:var(--ink);border-bottom:1px solid var(--line2);padding-bottom:4px;">${v}</h4>`;const fromLog=typeof OPEXLOG_CATS!=='undefined'&&OPEXLOG_CATS.some(c=>c[0]===k);const au=opexIsAuto(k);const md=labourMode(curOpex(costMonth),costMonth);const av=au?opexAutoVal(curOpex(costMonth),costMonth,k):0;return `${k==='epf'?`<div class="fr" style="margin-top:10px;"><label>${LANG==='zh'?'EPF / SOCSO / EIS / 人头税 怎么算':'Statutory costs'}</label><input type="hidden" id="ox_mode" value="${md}"><div class="seg"><button type="button" id="oxmb_auto" class="${md==='auto'?'active':''}" onclick="labourModeUI('auto')">${LANG==='zh'?'自动（按马来西亚 %）':'Auto'}</button><button type="button" id="oxmb_manual" class="${md==='manual'?'active':''}" onclick="labourModeUI('manual')">${LANG==='zh'?'手动（自己算了填）':'Manual'}</button></div></div>`:''}<div class="fr"><label>${OPEX_ZH[k]&&LANG==='zh'?OPEX_ZH[k]+' · ':''}${k}${fromLog?' （来自开销记录，不能在此改）':''}</label><input id="ox_${k}" type="number" data-stored="${au?(+v||0):''}" value="${fromLog?opexEffective(curOpex(costMonth),costMonth,k):(au&&md==='auto'?av.toFixed(2):v)}" ${(fromLog||(au&&md==='auto'))?'disabled':''}></div>${k==='levy'?`<div class="fr"><label>${LANG==='zh'?'外劳人数（自动模式：人头税＝人数×RM154/月）':'Foreign workers'}</label><input id="ox_foreign" type="number" inputmode="numeric" min="0" step="1" value="${+(((d().labourCfg||{})[costMonth]||{}).foreign)||''}" ${md==='manual'?'disabled':''}></div>`:''}`;}).join('')}
       <div class="mini" style="margin:4px 0 8px;">${LANG==='zh'?'自动：EPF 13%、SOCSO 1.75%、EIS 0.2% 按「薪资总额」算（雇主部分，没有逐人封顶）；手动：你自己算好填进去。':''}</div>
       <button class="btn block brand" onclick="saveOpex()">${LANG==="zh"?"保存":"Save"}</button>`,
     suggest:`<h3>🤖 ${LANG==="zh"?"建议订货清单":"Suggested Reorder"} <span class="x" onclick="closeM()">×</span></h3>
@@ -6615,7 +6619,7 @@ async function saveLeaveApp(){
 }
 async function saveOpex(){
   if(monthLocked(costMonth))return alert(LANG==="zh"?"本月已锁定。":"Locked.");
-  const o=materializeOpex(costMonth);if(!('eis' in o))o.eis=0;
+  const o=materializeOpex(costMonth);['eis','dish','paper','cons'].forEach(k=>{if(!(k in o))o[k]=0;});
   const md=(document.getElementById('ox_mode')||{}).value||labourMode(o,costMonth);
   Object.keys(o).forEach(k=>{if(typeof OPEXLOG_CATS!=='undefined'&&OPEXLOG_CATS.some(c=>c[0]===k))return;if(md==='auto'&&opexIsAuto(k))return;   /* 自动模式：不动之前手填的数，切回手动还找得回来 */
     const el=document.getElementById('ox_'+k);if(el)o[k]=+el.value||0;});
@@ -6658,7 +6662,7 @@ function backSupplier(){selSupplier=null;ledgerMonth='all';render();window.scrol
 function goProcSub(p){selSupplier=null;nav(p);}
 
 /* ---- 简易表单弹窗（复用既有 #mbox/#mbg，不干扰 openM）---- */
-const OPEX_ZH={rent:'租金',commission:'佣金',salaries:'薪水',epf:'EPF 公积金',socso:'SOCSO 社险',levy:'外劳税 Levy',ot:'加班 OT',utilities:'水电',water:'水费',electric:'电费',gas:'煤气',dish:'洗碗水·清洁用品',paper:'复印卷纸',cons:'耗材合计（没分项）',marketing:'营销',maintenance:'维修',wifi:'Wi-Fi',misc:'杂项',insurance:'保险',accounting:'会计费',pos:'POS 月租',cleaning:'垃圾清理'};
+const OPEX_ZH={rent:'店面租金',commission:'商场抽成',salaries:'薪资总额',epf:'EPF（雇主）',socso:'SOCSO',eis:'EIS 就业保险',levy:'人头税 Levy',ot:'加班费 OT',utilities:'水电',water:'水费',electric:'电费',gas:'煤气',dish:'洗碗水·清洁用品',paper:'复印卷纸',cons:'耗材合计（没分项）',marketing:'营销',maintenance:'维修',wifi:'Wi-Fi',misc:'杂项',insurance:'保险',accounting:'会计费',pos:'POS 月租',cleaning:'垃圾清理'};
 /* 弹窗标题前的表情/符号统一去掉（mk93）*/
 function tidyModalTitle(){const h=document.querySelector('#mbox h3');if(!h)return;const n=h.firstChild;if(n&&n.nodeType===3){const t=n.nodeValue.replace(/^[\s\u2190-\u2BFF\u{1F000}-\u{1FFFF}\uFE0F\u200D+]+/u,'');if(t!==n.nodeValue)n.nodeValue=t;}}
 function openForm(html){const mb=document.getElementById('mbox');mb.classList.remove('m-wide');mb.innerHTML=html;document.getElementById('mbg').classList.add('show');tidyModalTitle();}
