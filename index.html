@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk193";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk194";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -4139,7 +4139,7 @@ function meiReview(){
     <div class="hint">${oEsc(v.file)} · ${zh?`写进「${oEsc(outletObj().name)}」的月末盘点。只写盘点记录，不会改库存数量，也不会动进货。`:''}</div>
     <div class="fg3"><div class="fr"><label>${zh?'盘点月份':'Month'}</label><input type="month" value="${v.month}" onchange="_mei.month=this.value;meiTotals()"></div>
       <div class="fr" style="grid-column:span 2;"><label>${zh?'单价':'Price'}</label><select onchange="_mei.pmode=this.value;meiTotals()">${bar}</select></div></div>
-    ${(()=>{const s=meiOpexSums();return s.n?`<button class="btn ghost sm block" style="margin:8px 0 0;" onclick="meiPostOpex()">${v.opexPosted===v.month?(zh?'✓ 开销已记进运营开销（再按一次会覆盖）':'Posted'):(zh?`＋把开销 ${s.n} 行（${money(s.total)}）记进「运营开销」`:'Post to OpEx')}</button>`:'';})()}
+    ${(()=>{const s=meiOpexSums();return s.n?`<button class="btn ghost sm block" style="margin:8px 0 0;" onclick="meiOpexForm()">${v.opexPosted===v.month?(zh?'✓ 开销已记进运营开销（再按一次可以修改）':'Posted'):(zh?`＋记进「运营开销」（月底剩 ${money(s.total)}，要填本月买了多少）`:'Post to OpEx')}</button>`:'';})()}
     ${(()=>{const n=v.lines.filter(l=>!l.cid&&!v.blocks[l.bi].opex).length,z=v.zeroNew.length;
       return (n||z)?`<button class="btn ghost sm block" style="margin:8px 0 0;" onclick="meiAddAll()">${zh?`＋一次新增全部没认出的（${n+(v.addZero?z:0)} 项）`:`+ Add all unmatched`}</button>${z?`<label class="mini" style="display:flex;gap:6px;align-items:center;margin:6px 0 0;"><input type="checkbox" ${v.addZero?'checked':''} onchange="_mei.addZero=this.checked;meiReview()">${zh?`同时新增 Excel 里库存是 0、系统里没有的品项（${z} 项），统一品项清单`:`also add zero-stock items (${z})`}</label>`:''}`:'';})()}
     <div class="odtot" style="position:static;margin:8px 0 4px;"><span>${zh?'将导入':'Import'} <b id="mei-n">0</b> ${zh?'项':'items'}</span><span id="mei-amt" class="mini" style="color:#ddd;"></span></div>
@@ -4160,16 +4160,43 @@ function meiBuild2(){const v=_mei;v.lines.forEach(l=>{});const keep=v.addZero;co
 /* 开销块（煤气/洗碗水等，不计入库存）→ 记进「运营开销」当月：煤气→gas，收据/复印卷纸→paper，其余清洁用品→dish；金额＝数量×单价；该月原来的数会被这次的盖掉（确认窗会写） */
 function meiOpexSums(){const s={gas:0,dish:0,paper:0,n:0};_mei.lines.forEach(l=>{if(!_mei.blocks[l.bi].opex)return;const k=/gas|煤气/i.test(l.name)?'gas':/themarl|thermal|printer roll|收据卷纸|复印|卷纸/i.test(l.name)?'paper':'dish';s[k]+=l.calc;s.n++;});
   s.gas=+s.gas.toFixed(2);s.dish=+s.dish.toFixed(2);s.paper=+s.paper.toFixed(2);s.total=+(s.gas+s.dish+s.paper).toFixed(2);return s;}
-async function meiPostOpex(){
+/* 开销品（煤气/洗碗水/卷纸）是「买来慢慢用」的：当月开销＝月初剩 + 本月买 − 月底剩。Excel 里的数是「月底剩」；月初剩和本月买要业主自己填（月初剩默认取上个月记下的月底剩）。
+   记下来的东西存 costConfig.opexLeft[月份]={left:{gas,dish,paper},open:{…},buy:{…}}（costConfig 本来就在财务拆包里） */
+const OPEXC_ROWS=[['gas','煤气'],['dish','洗碗水·清洁用品'],['paper','复印卷纸']];
+function meiOpexForm(){
   const zh=LANG==="zh",v=_mei,m=v.month,s=meiOpexSums();
   if(!/^\d{4}-\d{2}$/.test(m||''))return alert(zh?'请先选盘点月份':'Pick a month');
+  const L=((d().costConfig||{}).opexLeft||{});const prev=(L[prevMonthOf(m)]||{}).left||{};const cur=L[m]||{};
+  const val=(o,k)=>o&&o[k]!=null?o[k]:'';
+  const row=([k,n])=>`<div class="card" style="padding:12px;margin:8px 0;"><b>${n}</b> <span class="mini">${zh?'月底剩（Excel）':'closing'} ${money(s[k])}</span>
+    <div class="fg3" style="margin-top:6px;"><div class="fr"><label>${zh?'月初剩 RM':'Opening RM'}</label><input id="oc_o_${k}" type="number" inputmode="decimal" step="0.01" value="${val(cur.open,k)!==''?val(cur.open,k):(prev[k]!=null?prev[k]:'')}" oninput="meiOpexCalc()"></div>
+      <div class="fr"><label>${zh?'本月买 RM':'Bought RM'}</label><input id="oc_b_${k}" type="number" inputmode="decimal" step="0.01" value="${val(cur.buy,k)}" oninput="meiOpexCalc()"></div>
+      <div class="fr"><label>${zh?'本月花费 RM':'Spent RM'}</label><b id="oc_x_${k}" style="display:block;padding:10px 0;">—</b></div></div></div>`;
+  openForm(`<h3>${zh?'记进运营开销':'Post to OpEx'} · ${monthLabel2(m)} <span class="x" onclick="closeM();meiReview()">×</span></h3>
+    <div class="hint">${zh?'开销品是买来慢慢用的。<b>本月花费＝月初剩＋本月买－月底剩</b>。月底剩已经从 Excel 带来了，请填月初剩（上月没记过就自己填）和本月买了多少。':''}</div>
+    ${OPEXC_ROWS.map(row).join('')}
+    <div class="odtot" style="position:static;margin:8px 0;"><span>${zh?'三项合计：月初剩':'Totals: opening'} <b id="oc_to">0</b> · ${zh?'本月买':'bought'} <b id="oc_tb">0</b> · ${zh?'月底剩':'closing'} <b>${money(s.total)}</b></span><span>${zh?'花费':'Spent'} <b id="oc_tx">0</b></span></div>
+    <div class="mini" id="oc_warn" style="color:#b42318;"></div>
+    <button class="btn block brand" style="margin-top:8px;" onclick="meiPostOpex()">${zh?'确认记进运营开销':'Save'}</button>`);
+  meiOpexCalc();
+}
+function meiOpexVals(){const s=meiOpexSums(),r={open:{},buy:{},left:{},spent:{}};let neg=[];
+  OPEXC_ROWS.forEach(([k,n])=>{const o=+(document.getElementById('oc_o_'+k)||{}).value||0,b=+(document.getElementById('oc_b_'+k)||{}).value||0;r.open[k]=o;r.buy[k]=b;r.left[k]=s[k];r.spent[k]=+(o+b-s[k]).toFixed(2);if(r.spent[k]<0)neg.push(n);});
+  r.neg=neg;r.to=OPEXC_ROWS.reduce((q,[k])=>q+r.open[k],0);r.tb=OPEXC_ROWS.reduce((q,[k])=>q+r.buy[k],0);r.tx=+OPEXC_ROWS.reduce((q,[k])=>q+r.spent[k],0).toFixed(2);return r;}
+function meiOpexCalc(){const r=meiOpexVals();OPEXC_ROWS.forEach(([k])=>{const e=document.getElementById('oc_x_'+k);if(e)e.textContent=money(r.spent[k]);});
+  const g=id=>document.getElementById(id);if(g('oc_to'))g('oc_to').textContent=money(r.to);if(g('oc_tb'))g('oc_tb').textContent=money(r.tb);if(g('oc_tx'))g('oc_tx').textContent=money(r.tx);
+  if(g('oc_warn'))g('oc_warn').textContent=r.neg.length?((LANG==="zh"?'这几项算出来是负数（月初剩＋本月买 比 月底剩 还少），请检查：':'Negative: ')+r.neg.join('、')):'';}
+async function meiPostOpex(){
+  const zh=LANG==="zh",v=_mei,m=v.month,r=meiOpexVals();
   if(isAgg()||!canW('opex')||!finWriter(curOutlet))return alert(zh?'这个岗位/视图不能改运营开销':'Not allowed');
   if(monthLocked(m))return alert(zh?monthLabel2(m)+' 已月末锁定，不能改运营开销（先到「月度核算」解锁）':'Locked');
+  if(r.neg.length)return alert(zh?'有项目算出来是负数，请先检查月初剩/本月买：'+r.neg.join('、'):'Negative');
   const o0=curOpex(m)||{};const old={gas:+o0.gas||0,dish:+o0.dish||0,paper:+o0.paper||0};
-  if(!confirm((zh?`把 ${s.n} 行开销记进 ${outletObj().name} ${monthLabel2(m)} 的「运营开销」：\n• 煤气 ${money(s.gas)}（原来 ${money(old.gas)}）\n• 洗碗水·清洁用品 ${money(s.dish)}（原来 ${money(old.dish)}）\n• 复印卷纸 ${money(s.paper)}（原来 ${money(old.paper)}）\n合计 ${money(s.total)}。\n这三项原来的数字会被盖掉。继续？`:'Post to OpEx?')))return;
-  const o=materializeOpex(m);o.gas=s.gas;o.dish=s.dish;o.paper=s.paper;
-  auditLog("导入开销（月末盘点 Excel）",`${outletObj().name} ${monthLabel2(m)} 煤气${money(s.gas)} 洗碗水${money(s.dish)} 复印卷纸${money(s.paper)}`,money(old.gas+old.dish+old.paper),money(s.total));
-  await save();v.opexPosted=m;meiReview();alert(zh?`已记进 ${monthLabel2(m)} 的运营开销（${money(s.total)}）。`:'Done');}
+  if(!confirm(zh?`记进 ${outletObj().name} ${monthLabel2(m)} 的「运营开销」：\n• 煤气 ${money(r.spent.gas)}（原来 ${money(old.gas)}）\n• 洗碗水·清洁用品 ${money(r.spent.dish)}（原来 ${money(old.dish)}）\n• 复印卷纸 ${money(r.spent.paper)}（原来 ${money(old.paper)}）\n合计 ${money(r.tx)}（月初剩 ${money(r.to)} ＋ 本月买 ${money(r.tb)} － 月底剩 ${money(OPEXC_ROWS.reduce((q,[k])=>q+r.left[k],0))}）。\n这三项原来的数字会被盖掉。继续？`:'Post?'))return;
+  const o=materializeOpex(m);o.gas=r.spent.gas;o.dish=r.spent.dish;o.paper=r.spent.paper;
+  const x=d().costConfig=d().costConfig||{};x.opexLeft=x.opexLeft||{};x.opexLeft[m]={left:r.left,open:r.open,buy:r.buy};   // 月底剩留着，下个月当「月初剩」
+  auditLog("导入开销（月末盘点 Excel）",`${outletObj().name} ${monthLabel2(m)} 花费${money(r.tx)}＝月初剩${money(r.to)}＋买${money(r.tb)}－月底剩${money(OPEXC_ROWS.reduce((q,[k])=>q+r.left[k],0))}`,money(old.gas+old.dish+old.paper),money(r.tx));
+  await save();v.opexPosted=m;closeM();meiReview();alert(zh?`已记进 ${monthLabel2(m)} 的运营开销（${money(r.tx)}）。`:'Done');}
 async function meiAddAll(){   // 把所有没认出的（开销块除外）一次新增到各自的默认供应商
   const zh=LANG==="zh";const todo=_mei.lines.map((l,i)=>[l,i]).filter(([l])=>!l.cid&&!_mei.blocks[l.bi].opex);if(!todo.length&&!(_mei.addZero&&_mei.zeroNew.length))return;
   const plan=todo.map(([l,i])=>({l,i,sup:meiDefSup(l.name,_mei.blocks[l.bi].sheet)}));
