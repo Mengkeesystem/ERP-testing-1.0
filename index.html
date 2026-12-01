@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk191";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk192";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -1909,6 +1909,50 @@ function ensureDishCosts(b){
 }
 /* 非破坏性：把 OKR_明记进货记录的供应商+品项(含CODE/单位) 补进本店（只加缺的，不动已有数据）
    —— 修复「云端旧数据里没有 OKR 供应商，导致订货单/进货单/AP 看不到供应商」 */
+/* ===== 业主指定的新增供应商/品项（2026-12-02，只加到 OKR 店 b1，只做一次）=====
+   业主：月末盘点选不到这些，要加进「进货单」(gridCat) 和「库存」(items)。名字用业主给的；aliases＝业主 Excel 里的原名，
+   记进 meiAlias，导入月末盘点时直接对上。做完设 data._catAdd1=1，之后不会再自动加（业主删掉的不会回来）。 */
+const CATALOG_ADD1={outlets:['b1'],defs:[
+ {sup:'(中央)TCY OKR SB',items:[
+  {name:'Thai Chili Sos 妈巴侬牌泰国点鸡酱',uom:'5Kg / 3Btl Ctn',price:49,al:['Thai Chili Sos 妈巴侬牌泰国点鸡酱']},
+  {name:'Belacan (Ket Hoe) 吉和峇拉煎',uom:'500g / 50pcs Ctn',price:6.4,al:['Belacan （Ket Hoe) 吉和峇拉煎']},
+  {name:'Tepung Merah (Babi Masin) 海阳牌加料五香粉',uom:'300g /Pkt',price:17.5,al:['Tepung Merah (Babi Masin) 海阳牌加料五香粉']},
+  {name:'Tepung Curry (Sotong Goreng) 时钟牌英国咖喱粉',uom:'113g x 36Btl /Ctn',price:7.1,al:['Tepung Curry Sotong Goreng 时钟牌英国咖喱粉']},
+  {name:'Dong Gui (Soup) 当归片(A) (青袋子)',uom:'1Kg / 35 / Ctn',price:160,al:['Dong Gui (Soup) 当归片(A) (青袋子)']},
+  {name:'Maggie Tomato Sauce 美极番茄酱',uom:'1.5Kg x 12Pkt /Ctn',price:6,al:['MAGGIE Tomato Sause 美极番茄酱']}]},
+ {sup:'Paperall Marketing',items:[
+  {name:'Napkin 餐巾纸',uom:'60Pkt /Ctn',price:1,al:['Nappkin Tissue 餐巾纸']},
+  {name:'Jumbo Roll 厕纸',uom:'12Roll / Ctn',price:4.5,al:['Jumbo Roll 厕纸']}]},
+ {sup:'Paper Roll',items:[
+  {name:'Themarl Roll 收据卷纸',uom:'10Roll x 10Pkt / Ctn',price:1.7,al:['Themarl Roll 收据卷纸']},
+  {name:'Printer Roll CC card 刷卡机收据卷纸',uom:'10Roll x 20Pkt / Ctn',price:1.1,al:['Themarl Roll CC 刷卡机收据卷纸']}]},
+ {sup:'(包装) Packaging',items:[   // 业主说的「K&L Trading」＝Excel 包装清洁表左边那家，系统里就是这家
+  {name:'O.Kuat Thin String 打包塑料绳',uom:'8Roll / Bdl',price:13.8,al:['O.Kuat Thin String 打包饮料用绳子']},
+  {name:'18 x 22 (Y) Plastic (40pkt)',uom:'10Pkt / Bdl',price:4.6,al:['18 x 22 (Y）Plastic (40pkt)']},
+  {name:'18 x 18 700g 塑料纸 (Plastic Sheet)',uom:'10Pkt / Bdl',price:6.7,al:['18 x 18 700g KM （Plastic Sheet） 打包用塑料纸']},
+  {name:'Lunch Box 饭盒（小）',uom:'Pkt',price:19.6,al:['NLT - PP Lunch Box (100pcs)（Small） 饭打包盒(小）']},
+  {name:'FT-FC 1000ML Container 饭盒（大）',uom:'Pkt',price:17.6,al:['FT-FC 1000ML Rectangular Container 饭打包盒(大）']},
+  {name:'15 x 17 Plastic Bag',uom:'Pkt',price:3,al:['15 x 17 Plastic Bag']},
+  {name:'22 x 26 Plastic Bag',uom:'Pkt',price:3,al:['22 x 26 Plastic Bag']}]}
+]};
+function applyCatalogAdd1(data,oid,catn,nextVid,nextIid){
+  data.gridCat=data.gridCat||{};data.meiAlias=data.meiAlias||{};const meta=(typeof SUPPLIER_META!=='undefined'&&SUPPLIER_META)||{};
+  CATALOG_ADD1.defs.forEach(df=>{
+    if(!data.vendors.some(v=>v.name===df.sup))data.vendors.push({id:nextVid(),name:df.sup,terms:30});
+    if(!data.gridCat[df.sup]){   // 这家的品项表还没建：先照目录建好（和 ensureGridCat 一样），再加新的，免得后面只剩新加的
+      const names=(typeof SUPPLIER_CATALOG!=='undefined'&&SUPPLIER_CATALOG[df.sup])?SUPPLIER_CATALOG[df.sup].slice():[];const md0=meta[df.sup]||{};
+      data.gridCat[df.sup]=names.map(n=>({cid:gridCid(),name:n,code:(md0[n]&&md0[n].code)||'',uom:(md0[n]&&md0[n].uom)||'',spec:'',price:0}));}
+    const cat=data.gridCat[df.sup];
+    df.items.forEach(it=>{
+      let c0=cat.find(x=>x.name===it.name||meiKey(x.name)===meiKey(it.name));
+      if(!c0){c0={cid:gridCid(),name:it.name,code:'',uom:it.uom,spec:'',price:it.price};cat.push(c0);}
+      if(!data.items.some(i=>i.name===c0.name))data.items.push({id:nextIid(),name:c0.name,unit:it.uom,buyUnit:it.uom,conv:1,qty:0,cost:it.price,cat:catn(df.sup),supplier:df.sup,par:0,yield:100,batches:[],code:''});
+      (it.al||[]).forEach(a=>{data.meiAlias[meiKey(a)]={sup:df.sup,name:c0.name};});
+    });
+  });
+  data._catAdd1=1;
+  data.audit=data.audit||[];data.audit.unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'新增供应商/品项（业主指定）',detail:'Paperall Marketing、Paper Roll 两家新供应商；中央 6 项、(包装) 7 项；加进进货单品项表和库存',old:'',new:''});
+}
 function ensureCatalogSeed(data,oid){
   if(typeof SUPPLIER_CATALOG==='undefined'||!data)return false;
   data.vendors=data.vendors||[]; data.items=data.items||[]; let ch=false;
@@ -1930,6 +1974,7 @@ function ensureCatalogSeed(data,oid){
       if(!data.items.some(i=>i.name===nm)){const md=meta[nm]||{};data.items.push({id:++imax,name:nm,unit:md.uom||'unit',buyUnit:md.uom||'unit',conv:1,qty:0,cost:0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:md.code||''});ch=true;}
     });
   });
+  if(CATALOG_ADD1.outlets.includes(oid)&&data._catAdd1!==1&&typeof meiKey==='function'){applyCatalogAdd1(data,oid,catn,()=>++vmax,()=>++imax);ch=true;}
   return ch;
 }
 /* ===== 薪资数据拆分存放（BUILD 1102mk68）=====
