@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk186";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk187";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2788,12 +2788,24 @@ function setDashRange(r){dashRange=r;render();}
    改进货成本→加权单价变→recipeCost变→COGS变→净利变。全链联动。
    未来接 POS：只需让 salesData() 回传 POS 推送的销量。 */
 function salesData(){return d().sales||[];}
+/* 手动营业额（mk187）：POS 每道菜销量还没导入时，可以手填「当月税前净营业额」（POS 报表的 NET SALES，不含 SST），存在 costConfig.revManual[月份]。
+   有 POS 导入的当月销量就一律用 POS；没有才用手填；都没有＝0（不借别的月）。内部都是含税数（×1.06），和原来 calcRevenue()/1.06 的算法一致。 */
+function revManualNet(m,b){b=b||d();const v=+(((b.costConfig||{}).revManual||{})[m]);return v>0?v:0;}
 function outletRevenue(id){const b=DB[id];if(!b)return 0;
   const ms=(b.monthlySales||{})[costMonth]||[];   // 每个月只看「那个月」POS 导入的销量（含税），没导入就是 0，不借别的月或旧资料
+  if(!ms.length)return revManualNet(costMonth,b)*1.06;
   return ms.reduce((q,s)=>{const dc=(b.dishCosts||[]).find(x=>x.id===s.dishId);return q+(dc?(+dc.price||0)*(+s.qty||0):0);},0);}
-function revenueSrc(){return monthSales(costMonth).length?'pos':'none';}
-function calcRevenue(){ // 含税营业额：当月 POS 导入的销量 × 菜价（和月度核算同一个数）；当月没导入＝0
-  return monthSales(costMonth).length?monthlyPnL(costMonth).rev:0;
+function revenueSrc(){return monthSales(costMonth).length?'pos':(revManualNet(costMonth)>0?'manual':'none');}
+function calcRevenue(){ // 含税营业额：当月 POS 导入的销量 × 菜价（和月度核算同一个数）；没导入就用手填的净营业额×1.06；都没有＝0
+  return monthSales(costMonth).length?monthlyPnL(costMonth).rev:revManualNet(costMonth)*1.06;
+}
+async function setRevManual(v){
+  if(isAgg()||!finWriter(curOutlet))return alert(LANG==="zh"?'这个岗位不能改营业额':'Not allowed');
+  const x=d();x.costConfig=x.costConfig||{};x.costConfig.revManual=x.costConfig.revManual||{};
+  const n=+v;const old=+x.costConfig.revManual[costMonth]||0;
+  if(!(n>0)){delete x.costConfig.revManual[costMonth];}else{x.costConfig.revManual[costMonth]=+n.toFixed(2);}
+  if(old!==(n>0?+n.toFixed(2):0))auditLog("手动营业额",monthLabel2(costMonth)+" 净营业额",old,n>0?n:0);
+  await save();render();
 }
 /* ===== 成本核算方式（明记：主力单点/煮炒做BOM + 杂饭小菜月度核算）=====
    rate   ①成本率法：COGS = 净营业额 × 成本率%（当天/平时快速估算）
@@ -2851,7 +2863,7 @@ function varianceFor(m){
   const pur=(m===costMonth&&cfg.purOverride!=null)?cfg.purOverride:purchasesOf(m);
   const theo=sales.length?pnl.cogs:null;
   const actual=(open!=null&&close!=null)?Math.max(0,open+pur-close):null;
-  const net=pnl.rev/1.06;
+  const net=pnl.rev>0?pnl.rev/1.06:revManualNet(m);
   const waste=(d().wasteLog||[]).filter(r=>(r.date||'').slice(0,7)===m).reduce((q,r)=>q+(+r.cost||0)*(+r.qty||0),0);
   const offer=(d().offers||[]).filter(r=>(r.date||'').slice(0,7)===m).reduce((q,r)=>q+(+r.total||0),0);
   const diff=(theo!=null&&actual!=null)?actual-theo:null;
@@ -3026,7 +3038,7 @@ function openAi(){
       ${_aiMsgs.length?`<div style="text-align:right;margin-top:6px;"><button class="btn ghost sm" onclick="_aiMsgs=[];_aiExtra='';aiRender()">${zh?'清空对话':'Clear'}</button></div>`:''}</div>`);
   const mb=document.getElementById('mbox');if(mb)mb.classList.add('m-wide');aiRender();aiQuotaLoad();
 }
-const PAGE_HELP={"stockled": {"t": "库存流水", "s": "每样食材的进、出、盘点记录，一条一条列出来，库存对不上时用来查原因。\n绿色＋＝入库（进货单、中央厨房生产、调拨入）；红色－＝出库（报废、退货、调拨出）。\n灰色的「盘点」只是实盘记录，不会改库存。\n点某一行的品名，只看那一样；上面可以切换本月、上月、近 90 天、全部，也可以只看入库或出库。\n招待赠送不动库存，所以不在这里。\n这里是把各处记录合在一起看，系统没有另外一本总账，所以不显示「每一笔之后剩多少」。"}, "budget": {"t": "预算对比", "s": "每个开销类别设一个「每月预算」，对比实际花了多少。\n运营经理以上在每一项右边填「预算 RM」，每个月都用同一个数；店长只能看。\n实际数字来自「运营开销」（租金、水电、营销、维修、杂费等）。\n绿色＝没超；黄色＝超过 10% 以内；红色＝超过很多。\n执行董事、运营经理在最下面可以看到全部分店的预算和实际合计。\n预算没设的项目只显示实际，不会算超支。"}, "notif": {"t": "通知中心", "s": "把所有「该做的事」集中在一张清单里，不用一页一页去找。\n执行董事、运营经理看得到全部分店的待办；店长看自己店的。\n红色＝要处理（已经拖了），黄色＝要留意（快出问题）。\n点「去处理」会直接跳到那一页（会自动切到那间店）。\n点「今天先不管」会先收起来，只记在你这台手机，明天会自己回来。\n右上角的图标显示还有几项没处理。"}, "rank": {"t": "各分店排行", "s": "11 间分店放在一起比，最后有「全部分店合计」。\n每张卡：食材成本率（实际）、和目标差多少、净营业额、进货、报废。\n默认按「比目标」排：低于目标最多的排第一，超标最多的排最后。\n也可以改按成本率、营业额、报废率排。\n要有「销量」和「月末盘点」才算得出成本率，缺的店会写「资料不齐」，排在最后。\n只有执行董事、人事经理、运营经理看得到。"}, "dash": {"t": "利润大盘", "s": "看这间店这个月赚不赚钱的总览。\n成本率半圆表：食材成本占营业额的比例。黑色小线是这间店的「目标成本率」（每间店各自设，运营经理以上可在表下面点「修改」）；不超过目标算达标，超过 2% 以内变黄，更高变红。\n食材成本＝月初库存＋本月进货－月末库存，也就是真的用掉多少食材。\n下面是近 6 个月营业额对食材成本，还有各分店营业额的比较。\n这些数字来自「月度核算」「进货单」「月末盘点」，那几处没填，这里就会空，或不准。"}, "health": {"t": "运营健康", "s": "一页看这间店有哪些事该做、哪些快出问题。\n上面有两个标签：「通知中心」是待办清单（执行董事、运营经理看得到全部分店），「健康检查」是每一项检查的详细状况。\n通知中心：红色＝要处理，黄色＝要留意；按「去处理」直接跳到那一页（会自动切到那间店）；按「今天先不管」先收起来，明天会回来。\n健康检查：进货、价格变动、盘点、销量导入、成本差异、库存、订货单、调拨、应付、报废、请假、开销预算；选「全部分店」时要先选一间店才看得到。\n右上角的红圈数字，就是通知中心还没处理的数量。"}, "sales": {"t": "销售数据", "s": "记录每道菜卖了多少份，系统用「配方成本」算出营业额、食材成本和毛利。\n点右上「录入销量」，填每道菜的份数。\n每张卡显示：售价×份数、单份成本、成本率（绿＝好，黄＝偏高，红＝太高）。\n可以搜索菜名，或按营业额、销量、毛利排序。\n新 POS 没有接口，月底也可以在「月度核算」用「导入 POS 销售报表」一次导进来。"}, "inv": {"t": "库存", "s": "看每样食材现在还剩多少、值多少钱，按供应商分组。\n上面有两个标签：「库存」和「库存流水」。库存流水是每样食材的进、出、盘点记录，库存对不上时用来查原因。\n进货会自动加库存，卖出、报废、调拨会自动减。\n库存低于「最低库存」会标「低库存」；负数表示记录有问题，要查。\n「操作 ▾」里可以批量设定最低/标准库存。"}, "inv:sup": {"t": "库存 · 供应商品项", "s": "这家供应商的所有品项。\n每张卡显示：现有库存、单位成本、库存值，还有状态标签（低于最低、负库存、高于标准）。\n点品项可以改名称、成本，设最低/标准库存。\n库存数字平时由进货单自动更新，一般不用手改。"}, "proc": {"t": "采购进销", "s": "进销存的作业中心，进货、订货、损耗这些工作的入口都在这里。\n订货单：向供应商或中央厨房下单。订单进度：看订单走到哪一步。\n进货单：每天记收了什么货、多少钱。\n退货补货、报废损耗、招待赠送、跨店调拨、运营开销记录，各自一张卡。\n价格变动：进货价涨跌的提醒。点任何一张卡进去，卡片上的数字是这个月的进度。"}, "purchase": {"t": "进货单", "s": "每天记「收了什么货、什么价钱」，是算成本最重要的原始资料。\n点一家供应商 → 选月份 → 选日期 → 在品项旁填「数量」和「单价」（鱼类填「重量」和单价）。\n按中间的相机可以拍发票，系统读出来，你核对过才写入。\n单价比上次涨跌超过 5% 会标红或绿，提醒你看一下。\n收货当天就录，别等到月底。"}, "purchase:sup": {"t": "进货单 · 供应商", "s": "这家供应商的进货记录。\n上面选月份，再选日期，每个品项填「数量」和「单价」；鱼类供应商填「重量」。\n「Invoice No.」填发票单号，以后对账用。\n右上「拍照识别」可以拍发票自动填（系统猜的或没认出的货品不会自动勾，要自己选好品项再勾才会写入）；「操作 ▾」有新增品项、复制上一次进货、价格变动。\n运营经理以上可以长按月份，编辑或删除空的月份。"}, "grn": {"t": "退货补货", "s": "记录退货（退回给供应商）和补货（供应商补给你）。\n先选供应商 → 月份 → 新增一笔。\n每笔记：日期、品项、数量、金额、原因。\n可以按「退货 / 补货」筛选，按日期分组查看。"}, "waste2": {"t": "报废损耗", "s": "记录报废损耗：坏掉、过期、做错、掉在地上等被丢掉的东西。\n按月分开，每笔记：日期、物品、成本价、数量、原因、备注，总额＝成本价×数量。\n上面可以按原因筛选，看哪种原因损耗最多。\n记下来，「成本差异」才能解释钱去了哪里。"}, "offer": {"t": "招待赠送", "s": "记录招待和赠送：请客人吃、送客人、不收钱的东西。\n按月分开，每笔记：日期、收据号码、类别（ENT 招待 / Offer 赠送）、品项、当事人、金额。\n记下来，「成本差异」才能解释「为什么用了食材却没有收入」。"}, "transfer": {"t": "跨店调拨", "s": "店和店之间调货，或借人。\n要先「送出申请」，对方店批准后，双方的库存和记录才会真的变动。\n对方还没处理显示「待批准」；被拒绝显示「被拒绝」。\n要批准的话，要先切换到「被申请的那间店」才按得到。\n借调人力只是记录，不会移动员工档案。"}, "ordersheet": {"t": "订货单", "s": "向供应商下订货单。\n选一家供应商，在品项上填「数量」，填完按底部「下单」。\n下单会通知执行董事和运营经理确认。\n下单之后的进度（待确认 → 已确认 → 已发货 → 已收货）在「订单进度」看。\n中央厨房 (TCY OKR) 用的是带图片的订货表。"}, "orderinv": {"t": "订单发票", "s": "订货单被确认后会生成 Invoice，都集中在这里。\n点供应商 → 选月份 → 看 Invoice，可以打开查看或打印。\n只有运营经理以上才能删除 Invoice。\n这些 Invoice 也会带进「应付账款」去对账。"}, "ck": {"t": "中央厨房", "s": "中央厨房的生产成本和订货。\n填「大锅成本」和「分装包数」，系统自动算「单包成本」。\n订货表里填各分店要的数量，按「下单」提交。\n品项有图片，点图片可以放大。"}, "bom": {"t": "配方成本", "s": "设定每道菜的成本（配方成本），看每道菜赚多少。\n可以只填一个成本价，也可以列出用到的食材，让系统自动算。\n成本率颜色：蓝＝偏低，绿＝28–35% 达标，红＝偏高。\n红色的菜优先检查：是不是食材涨价了，或份量放太多。\n配方成本也会用在「成本差异」的理论成本。"}, "stock": {"t": "盘点", "s": "平时抽查盘点（每日或每周）：数实际库存，对照账面库存。\n每个品项填「实盘数量」，系统算出账面和实物差多少（隐性损耗）。\n差异大的会标红，优先找原因。\n页面上面的「盘点排程」可以设定每周或每月要盘点的提醒。\n月底算成本用的是上面切换到「月末盘点」。"}, "monthend": {"t": "月末盘点", "s": "盘点分两种，在页面上面切换：\n「月末盘点」：每月底盘点，把剩余库存填进来，用来算本月真正用掉的食材成本。选供应商 → 选日期（月底）→ 每个品项填剩余数量；单价自动用本月进货单价的中位数。\n「每日 / 每周盘点」：平时抽查，数实际库存对照账面，找出隐性损耗，还可以设每日、每周的盘点提醒。\n实耗成本＝月初库存＋本月进货－月末库存，月末盘点没填，成本就不准。每个月都要做。\n单位不同怎么办：盘点数量默认用「进货单位」（和进货单一样）。如果进货是「1 箱（12 个）」、月末只剩 2 个，点数量旁边的「单位换算」，设好 1 箱 = 12 个，以后选「个」直接填 2，系统自己换成 0.17 箱来算钱。换算的数字请自己确认对不对。"}, "opexm": {"t": "运营开销录入", "s": "逐月录入运营开销（租金、水电、营销、维修、杂费等）。\n点一个月份进去，直接填金额，按底部「保存本月」。\n只影响当月，不会串到别的月。\n带 🔗 的项目是从「运营开销记录」自动算的，不用手填。\n填好的数字会带进「运营开销」和「月度核算」算净利。"}, "opexlog": {"t": "运营开销记录", "s": "逐笔记零散开销的流水账（买小东西、维修、Wi-Fi 等）。\n按月分开，每笔记：类别、日期、Invoice No.、金额、备注。\n营销、维修、Wi-Fi 等类别会自动汇总进「运营开销」。\n它和「运营开销录入」不同：这里是一笔一笔的流水账，那边是整个月的表。"}, "ap": {"t": "应付账款&发票", "s": "应付账款：你欠供应商多少钱、付了没有。\n订货单确认后生成的 Invoice 会出现在这里。\n逐项核对：对照实际收到的货和发票，对的按 ✔，不对按 ✗。\n全部对完按「订单正确」；付款后，把「未付款」改成已付款。\n可以按供应商、月份看，对账用。\n上面有两个标签：「对账付款」和「订单发票」（订货单确认后生成的 Invoice）。"}, "opex": {"t": "运营开销", "s": "按月看和填运营开销（租金、水电、营销、维修、杂费等）。\n点一个月份进去，直接填金额。\n填好的数字会自动带进「损益表」和「月度核算」算净利。\n人工成本目前是手动填，系统不会自动从薪资算。\n上面有三个标签：「本月开销」、「逐月录入」（逐月填金额）和「预算对比」。"}, "monthly": {"t": "月度核算", "s": "把一个月的营业额、食材成本、开销放在一起，算出净利。\n先选月份，填当月销售；「操作 ▾ → 导入 POS 销售报表」可以一次导入。\n食材成本用实耗法：月初库存＋本月进货－月末盘点。\n看成本率、毛利、净利。杂饭、小菜没做配方的，靠这页兜底。\n上面有四个标签：「月度核算」、「成本差异」、「各分店排行」、「报表」，月底看成绩时常常一起看。"}, "variance": {"t": "成本差异", "s": "理论上该用多少食材钱，实际用了多少，差在哪。\n理论成本＝每道菜卖了几份×配方成本。\n实际成本＝月初库存＋本月进货－月末库存。\n差异＝实际－理论：正数表示用得比应该多，要查原因；接近 0 表示控制得好。\n3% 以内正常，3–8% 要留意，超过 8% 要处理（只是参考线）。\n资料不齐（没盘点、没配方）时，这页只会告诉你缺什么，不会乱编数字。"}, "report": {"t": "报表", "s": "用图和表看成本占比、盘点差异、损耗、呆滞货。\n概览：营业额和食材成本的趋势。\n成本占比：钱花在哪些食材上。\n盘点差异、损耗：哪里在漏钱。\n呆滞货：放太久没用掉的货，早点处理。"}, "pricechg": {"t": "价格变动", "s": "进货单价和上一次比，涨跌超过设定幅度（默认 5%）就会出现在这里。\n「多付」＝（新价－旧价）×这次数量。\n核对后可以：确认新价（接受涨价）、已追差价（已向供应商要回差额）、忽略。\n右上「操作 ▾」可以改提醒的幅度。"}, "hr": {"t": "员工档案", "s": "每位员工的基本资料。\n可以搜索、按职位筛选、排序。\n卡片上有年假使用进度条。\n只有运营经理以上才能新增、修改、删除。\n「登入邮箱」要填对，员工才能用自己的账号看自己的资料。"}, "attend": {"t": "打卡考勤", "s": "员工上下班打卡。\n大按钮会按状态变成「上班」或「下班」；打卡会检查手机的位置是不是在店里。\n上面显示在岗人数、本月时数；下面按日期看每个人的打卡记录。"}, "schedule": {"t": "排班", "s": "按周安排每位员工的班次。\n可以切换上周、本周、下周。\n手机一天一张卡，电脑一周七列。"}, "leave": {"t": "请假", "s": "员工提交请假，上级批准。\n员工：新增申请，等上级批准。\n店长、经理：在卡片上直接按「批准」或「拒绝」。\n可以按「待批准、已批、已拒」筛选。"}, "settings": {"t": "系统设置", "s": "账号、权限、界面和系统工具。\n账号权限：谁能用系统、是什么职位（运营经理以上才能管）。\n岗位权限编辑：每个职位能进哪些页面。\n界面风格：Default、机械风、中式风，还有音效开关。\n员工操作监察：看谁改了什么。\n版本更新：看当前版本、手动检查更新。"}};
+const PAGE_HELP={"stockled": {"t": "库存流水", "s": "每样食材的进、出、盘点记录，一条一条列出来，库存对不上时用来查原因。\n绿色＋＝入库（进货单、中央厨房生产、调拨入）；红色－＝出库（报废、退货、调拨出）。\n灰色的「盘点」只是实盘记录，不会改库存。\n点某一行的品名，只看那一样；上面可以切换本月、上月、近 90 天、全部，也可以只看入库或出库。\n招待赠送不动库存，所以不在这里。\n这里是把各处记录合在一起看，系统没有另外一本总账，所以不显示「每一笔之后剩多少」。"}, "budget": {"t": "预算对比", "s": "每个开销类别设一个「每月预算」，对比实际花了多少。\n运营经理以上在每一项右边填「预算 RM」，每个月都用同一个数；店长只能看。\n实际数字来自「运营开销」（租金、水电、营销、维修、杂费等）。\n绿色＝没超；黄色＝超过 10% 以内；红色＝超过很多。\n执行董事、运营经理在最下面可以看到全部分店的预算和实际合计。\n预算没设的项目只显示实际，不会算超支。"}, "notif": {"t": "通知中心", "s": "把所有「该做的事」集中在一张清单里，不用一页一页去找。\n执行董事、运营经理看得到全部分店的待办；店长看自己店的。\n红色＝要处理（已经拖了），黄色＝要留意（快出问题）。\n点「去处理」会直接跳到那一页（会自动切到那间店）。\n点「今天先不管」会先收起来，只记在你这台手机，明天会自己回来。\n右上角的图标显示还有几项没处理。"}, "rank": {"t": "各分店排行", "s": "11 间分店放在一起比，最后有「全部分店合计」。\n每张卡：食材成本率（实际）、和目标差多少、净营业额、进货、报废。\n默认按「比目标」排：低于目标最多的排第一，超标最多的排最后。\n也可以改按成本率、营业额、报废率排。\n要有「销量」和「月末盘点」才算得出成本率，缺的店会写「资料不齐」，排在最后。\n只有执行董事、人事经理、运营经理看得到。"}, "dash": {"t": "利润大盘", "s": "看这间店这个月赚不赚钱的总览。\n成本率半圆表：食材成本占营业额的比例。黑色小线是这间店的「目标成本率」（每间店各自设，运营经理以上可在表下面点「修改」）；不超过目标算达标，超过 2% 以内变黄，更高变红。\n食材成本＝月初库存＋本月进货－月末库存，也就是真的用掉多少食材。\n下面是近 6 个月营业额对食材成本，还有各分店营业额的比较。\n营业额：有导入 POS 每道菜销量就用 POS；还没有的话，可以在「食材成本」下面手填当月「净营业额」（POS 报表的 NET SALES，不含 SST）。\n这些数字来自「月度核算」「进货单」「月末盘点」，那几处没填，这里就会空，或不准。"}, "health": {"t": "运营健康", "s": "一页看这间店有哪些事该做、哪些快出问题。\n上面有两个标签：「通知中心」是待办清单（执行董事、运营经理看得到全部分店），「健康检查」是每一项检查的详细状况。\n通知中心：红色＝要处理，黄色＝要留意；按「去处理」直接跳到那一页（会自动切到那间店）；按「今天先不管」先收起来，明天会回来。\n健康检查：进货、价格变动、盘点、销量导入、成本差异、库存、订货单、调拨、应付、报废、请假、开销预算；选「全部分店」时要先选一间店才看得到。\n右上角的红圈数字，就是通知中心还没处理的数量。"}, "sales": {"t": "销售数据", "s": "记录每道菜卖了多少份，系统用「配方成本」算出营业额、食材成本和毛利。\n点右上「录入销量」，填每道菜的份数。\n每张卡显示：售价×份数、单份成本、成本率（绿＝好，黄＝偏高，红＝太高）。\n可以搜索菜名，或按营业额、销量、毛利排序。\n新 POS 没有接口，月底也可以在「月度核算」用「导入 POS 销售报表」一次导进来。"}, "inv": {"t": "库存", "s": "看每样食材现在还剩多少、值多少钱，按供应商分组。\n上面有两个标签：「库存」和「库存流水」。库存流水是每样食材的进、出、盘点记录，库存对不上时用来查原因。\n进货会自动加库存，卖出、报废、调拨会自动减。\n库存低于「最低库存」会标「低库存」；负数表示记录有问题，要查。\n「操作 ▾」里可以批量设定最低/标准库存。"}, "inv:sup": {"t": "库存 · 供应商品项", "s": "这家供应商的所有品项。\n每张卡显示：现有库存、单位成本、库存值，还有状态标签（低于最低、负库存、高于标准）。\n点品项可以改名称、成本，设最低/标准库存。\n库存数字平时由进货单自动更新，一般不用手改。"}, "proc": {"t": "采购进销", "s": "进销存的作业中心，进货、订货、损耗这些工作的入口都在这里。\n订货单：向供应商或中央厨房下单。订单进度：看订单走到哪一步。\n进货单：每天记收了什么货、多少钱。\n退货补货、报废损耗、招待赠送、跨店调拨、运营开销记录，各自一张卡。\n价格变动：进货价涨跌的提醒。点任何一张卡进去，卡片上的数字是这个月的进度。"}, "purchase": {"t": "进货单", "s": "每天记「收了什么货、什么价钱」，是算成本最重要的原始资料。\n点一家供应商 → 选月份 → 选日期 → 在品项旁填「数量」和「单价」（鱼类填「重量」和单价）。\n按中间的相机可以拍发票，系统读出来，你核对过才写入。\n单价比上次涨跌超过 5% 会标红或绿，提醒你看一下。\n收货当天就录，别等到月底。"}, "purchase:sup": {"t": "进货单 · 供应商", "s": "这家供应商的进货记录。\n上面选月份，再选日期，每个品项填「数量」和「单价」；鱼类供应商填「重量」。\n「Invoice No.」填发票单号，以后对账用。\n右上「拍照识别」可以拍发票自动填（系统猜的或没认出的货品不会自动勾，要自己选好品项再勾才会写入）；「操作 ▾」有新增品项、复制上一次进货、价格变动。\n运营经理以上可以长按月份，编辑或删除空的月份。"}, "grn": {"t": "退货补货", "s": "记录退货（退回给供应商）和补货（供应商补给你）。\n先选供应商 → 月份 → 新增一笔。\n每笔记：日期、品项、数量、金额、原因。\n可以按「退货 / 补货」筛选，按日期分组查看。"}, "waste2": {"t": "报废损耗", "s": "记录报废损耗：坏掉、过期、做错、掉在地上等被丢掉的东西。\n按月分开，每笔记：日期、物品、成本价、数量、原因、备注，总额＝成本价×数量。\n上面可以按原因筛选，看哪种原因损耗最多。\n记下来，「成本差异」才能解释钱去了哪里。"}, "offer": {"t": "招待赠送", "s": "记录招待和赠送：请客人吃、送客人、不收钱的东西。\n按月分开，每笔记：日期、收据号码、类别（ENT 招待 / Offer 赠送）、品项、当事人、金额。\n记下来，「成本差异」才能解释「为什么用了食材却没有收入」。"}, "transfer": {"t": "跨店调拨", "s": "店和店之间调货，或借人。\n要先「送出申请」，对方店批准后，双方的库存和记录才会真的变动。\n对方还没处理显示「待批准」；被拒绝显示「被拒绝」。\n要批准的话，要先切换到「被申请的那间店」才按得到。\n借调人力只是记录，不会移动员工档案。"}, "ordersheet": {"t": "订货单", "s": "向供应商下订货单。\n选一家供应商，在品项上填「数量」，填完按底部「下单」。\n下单会通知执行董事和运营经理确认。\n下单之后的进度（待确认 → 已确认 → 已发货 → 已收货）在「订单进度」看。\n中央厨房 (TCY OKR) 用的是带图片的订货表。"}, "orderinv": {"t": "订单发票", "s": "订货单被确认后会生成 Invoice，都集中在这里。\n点供应商 → 选月份 → 看 Invoice，可以打开查看或打印。\n只有运营经理以上才能删除 Invoice。\n这些 Invoice 也会带进「应付账款」去对账。"}, "ck": {"t": "中央厨房", "s": "中央厨房的生产成本和订货。\n填「大锅成本」和「分装包数」，系统自动算「单包成本」。\n订货表里填各分店要的数量，按「下单」提交。\n品项有图片，点图片可以放大。"}, "bom": {"t": "配方成本", "s": "设定每道菜的成本（配方成本），看每道菜赚多少。\n可以只填一个成本价，也可以列出用到的食材，让系统自动算。\n成本率颜色：蓝＝偏低，绿＝28–35% 达标，红＝偏高。\n红色的菜优先检查：是不是食材涨价了，或份量放太多。\n配方成本也会用在「成本差异」的理论成本。"}, "stock": {"t": "盘点", "s": "平时抽查盘点（每日或每周）：数实际库存，对照账面库存。\n每个品项填「实盘数量」，系统算出账面和实物差多少（隐性损耗）。\n差异大的会标红，优先找原因。\n页面上面的「盘点排程」可以设定每周或每月要盘点的提醒。\n月底算成本用的是上面切换到「月末盘点」。"}, "monthend": {"t": "月末盘点", "s": "盘点分两种，在页面上面切换：\n「月末盘点」：每月底盘点，把剩余库存填进来，用来算本月真正用掉的食材成本。选供应商 → 选日期（月底）→ 每个品项填剩余数量；单价自动用本月进货单价的中位数。\n「每日 / 每周盘点」：平时抽查，数实际库存对照账面，找出隐性损耗，还可以设每日、每周的盘点提醒。\n实耗成本＝月初库存＋本月进货－月末库存，月末盘点没填，成本就不准。每个月都要做。\n也可以用 Excel：在「月末盘点」供应商列表按「导入 Excel 盘点」，选你每月底记库存的那份 Excel（有 ITEM / Uom / Unit Price / Qty 表头的），系统会逐项对上品项，对不上的你自己选，核对后才写入。像煤气、洗洁精、卷纸这类开销默认不导入。只写盘点记录，不会改库存数量。\n单位不同怎么办：盘点数量默认用「进货单位」（和进货单一样）。如果进货是「1 箱（12 个）」、月末只剩 2 个，点数量旁边的「单位换算」，设好 1 箱 = 12 个，以后选「个」直接填 2，系统自己换成 0.17 箱来算钱。换算的数字请自己确认对不对。"}, "opexm": {"t": "运营开销录入", "s": "逐月录入运营开销（租金、水电、营销、维修、杂费等）。\n点一个月份进去，直接填金额，按底部「保存本月」。\n只影响当月，不会串到别的月。\n带 🔗 的项目是从「运营开销记录」自动算的，不用手填。\n填好的数字会带进「运营开销」和「月度核算」算净利。"}, "opexlog": {"t": "运营开销记录", "s": "逐笔记零散开销的流水账（买小东西、维修、Wi-Fi 等）。\n按月分开，每笔记：类别、日期、Invoice No.、金额、备注。\n营销、维修、Wi-Fi 等类别会自动汇总进「运营开销」。\n它和「运营开销录入」不同：这里是一笔一笔的流水账，那边是整个月的表。"}, "ap": {"t": "应付账款&发票", "s": "应付账款：你欠供应商多少钱、付了没有。\n订货单确认后生成的 Invoice 会出现在这里。\n逐项核对：对照实际收到的货和发票，对的按 ✔，不对按 ✗。\n全部对完按「订单正确」；付款后，把「未付款」改成已付款。\n可以按供应商、月份看，对账用。\n上面有两个标签：「对账付款」和「订单发票」（订货单确认后生成的 Invoice）。"}, "opex": {"t": "运营开销", "s": "按月看和填运营开销（租金、水电、营销、维修、杂费等）。\n点一个月份进去，直接填金额。\n填好的数字会自动带进「损益表」和「月度核算」算净利。\n人工成本目前是手动填，系统不会自动从薪资算。\n上面有三个标签：「本月开销」、「逐月录入」（逐月填金额）和「预算对比」。"}, "monthly": {"t": "月度核算", "s": "把一个月的营业额、食材成本、开销放在一起，算出净利。\n先选月份，填当月销售；「操作 ▾ → 导入 POS 销售报表」可以一次导入。\n食材成本用实耗法：月初库存＋本月进货－月末盘点。\n看成本率、毛利、净利。杂饭、小菜没做配方的，靠这页兜底。\n上面有四个标签：「月度核算」、「成本差异」、「各分店排行」、「报表」，月底看成绩时常常一起看。"}, "variance": {"t": "成本差异", "s": "理论上该用多少食材钱，实际用了多少，差在哪。\n理论成本＝每道菜卖了几份×配方成本。\n实际成本＝月初库存＋本月进货－月末库存。\n差异＝实际－理论：正数表示用得比应该多，要查原因；接近 0 表示控制得好。\n3% 以内正常，3–8% 要留意，超过 8% 要处理（只是参考线）。\n资料不齐（没盘点、没配方）时，这页只会告诉你缺什么，不会乱编数字。"}, "report": {"t": "报表", "s": "用图和表看成本占比、盘点差异、损耗、呆滞货。\n概览：营业额和食材成本的趋势。\n成本占比：钱花在哪些食材上。\n盘点差异、损耗：哪里在漏钱。\n呆滞货：放太久没用掉的货，早点处理。"}, "pricechg": {"t": "价格变动", "s": "进货单价和上一次比，涨跌超过设定幅度（默认 5%）就会出现在这里。\n「多付」＝（新价－旧价）×这次数量。\n核对后可以：确认新价（接受涨价）、已追差价（已向供应商要回差额）、忽略。\n右上「操作 ▾」可以改提醒的幅度。"}, "hr": {"t": "员工档案", "s": "每位员工的基本资料。\n可以搜索、按职位筛选、排序。\n卡片上有年假使用进度条。\n只有运营经理以上才能新增、修改、删除。\n「登入邮箱」要填对，员工才能用自己的账号看自己的资料。"}, "attend": {"t": "打卡考勤", "s": "员工上下班打卡。\n大按钮会按状态变成「上班」或「下班」；打卡会检查手机的位置是不是在店里。\n上面显示在岗人数、本月时数；下面按日期看每个人的打卡记录。"}, "schedule": {"t": "排班", "s": "按周安排每位员工的班次。\n可以切换上周、本周、下周。\n手机一天一张卡，电脑一周七列。"}, "leave": {"t": "请假", "s": "员工提交请假，上级批准。\n员工：新增申请，等上级批准。\n店长、经理：在卡片上直接按「批准」或「拒绝」。\n可以按「待批准、已批、已拒」筛选。"}, "settings": {"t": "系统设置", "s": "账号、权限、界面和系统工具。\n账号权限：谁能用系统、是什么职位（运营经理以上才能管）。\n岗位权限编辑：每个职位能进哪些页面。\n界面风格：Default、机械风、中式风，还有音效开关。\n员工操作监察：看谁改了什么。\n版本更新：看当前版本、手动检查更新。"}};
 function helpKey(){
   const p=curPage;
   if(p==='purchase'&&selSupplier)return 'purchase:sup';
@@ -3259,7 +3271,8 @@ function dashCostHTML(){
         <label>${zh?"月初库存 RM":"Opening RM"}<input type="number" inputmode="decimal" step="0.01" value="${cfg.openStock}" onchange="setCostParam('openStock',+this.value)"></label>
         <label>${zh?"本月进货 RM":"Purchases RM"}<input type="number" inputmode="decimal" step="0.01" placeholder="${autoPur.toFixed(2)}" value="${cfg.purOverride!=null?cfg.purOverride:''}" onchange="setCostParam('purOverride',this.value)"></label>
         <label>${zh?"月末库存 RM":"Closing RM"}<input type="number" inputmode="decimal" step="0.01" value="${cfg.closeStock}" onchange="setCostParam('closeStock',+this.value)"></label></div>
-      <div class="mini" style="margin-top:8px;">${zh?`本月进货留空＝自动取 ${monthLabel2(costMonth)} 的进货单（现在 ${money(autoPur)}）。月底盘点后填「月末库存」就出真账。`:`Leave purchases empty to use the month's purchases.`}</div>
+      <div class="grid g3 cc-in" style="margin-top:10px;"><label style="grid-column:1/-1;">${zh?`${monthLabel2(costMonth)} 净营业额 RM（POS 报表的 NET SALES，不含 SST）`:`Net sales RM (excl. SST)`}<input type="number" inputmode="decimal" step="0.01" value="${revManualNet(costMonth)||''}" placeholder="${zh?'还没导入 POS 销量时，可以手填':'manual'}" ${(isAgg()||!finWriter(curOutlet))?'disabled':''} onchange="setRevManual(this.value)"></label></div>
+      <div class="mini" style="margin-top:8px;">${zh?`本月进货留空＝自动取 ${monthLabel2(costMonth)} 的进货单（现在 ${money(autoPur)}），注意自动数会把洗洁精、煤气这类开销也算进去，要的话请手填「本月进货」。月底盘点后填「月末库存」就出真账。营业额：有导入 POS 销量就用 POS，没有才用手填的数。`:`Leave purchases empty to use the month's purchases.`}</div>
     </div>`;
 }
 function pgDash(){
@@ -3278,7 +3291,7 @@ function pgDash(){
     </div>
   </div>
   <div class="grid g4">
-    <div class="kpi"><div class="k">${LANG==="zh"?"净营业额 (剥离SST)":"Net Sales"}</div><div class="v sm pos">${money(f.net)}</div><div class="s mini">${LANG==="zh"?"含税":"Incl."} ${money(f.gross)}</div><div class="mini" style="margin-top:3px;opacity:.8;">${(()=>{const s=revenueSrc();return LANG==="zh"?(s==='pos'?`来自 POS 导入的${monthLabel2(costMonth)}销量`:`${monthLabel2(costMonth)}还没有导入销量（月度核算导入 POS 报表后会自动显示）`):'';})()}</div></div>
+    <div class="kpi"><div class="k">${LANG==="zh"?"净营业额 (剥离SST)":"Net Sales"}</div><div class="v sm pos">${money(f.net)}</div><div class="s mini">${LANG==="zh"?"含税":"Incl."} ${money(f.gross)}</div><div class="mini" style="margin-top:3px;opacity:.8;">${(()=>{const s=revenueSrc();return LANG==="zh"?(s==='pos'?`来自 POS 导入的${monthLabel2(costMonth)}销量`:s==='manual'?`${monthLabel2(costMonth)}手填的净营业额（导入 POS 销量后会改用 POS）`:`${monthLabel2(costMonth)}还没有营业额（导入 POS 销量，或在下面「食材成本」里手填净营业额）`):'';})()}</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"毛利润":"Gross Profit"}</div><div class="v sm">${money(f.grossProfit)}</div><div class="s mini">${LANG==="zh"?"成本率":"Food%"} ${f.foodPct.toFixed(1)}%</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"净利润":"Net Profit"}</div><div class="v sm ${f.netProfit>=0?'pos':'neg'}">${money(f.netProfit)}</div><div class="s ${f.netProfit>=0?'pos':'neg'}">${LANG==="zh"?"净利率":"Margin"} ${f.netPct.toFixed(1)}%</div><div class="mini" style="margin-top:4px;">${LANG==="zh"?`毛利 ${money(f.grossProfit)} − 开销 ${money(f.opex)}`:''}</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"SST 6% 代收":"SST 6%"}</div><div class="v sm warnc">${money(f.sst)}</div><div class="s mini">${LANG==="zh"?"需另存缴税":"Set aside"}</div></div>
@@ -3947,6 +3960,156 @@ async function applyPOSSalesMonthly(month,arr){
   await save();if(typeof render==='function')render();
 }
 if(typeof window!=='undefined')window.applyPOSSalesMonthly=applyPOSSalesMonthly;
+
+/* ============ 导入月末盘点（Excel，mk187）============
+   业主每月底用 Excel 记「每样货剩多少」（蔬菜/海鲜肉类/中央厨房/干货饮料/包装清洁，每家供应商一个小表，表头 No/ITEM/Uom/Unit Price/Qty/Total）。
+   这里读这种 Excel → 每个有数量的品项对上系统品项 → 核对 → 写成「月末盘点」记录（和手填一样：qty + 单价，金额＝qty×单价）。
+   只写月末盘点记录，不动库存数量，不碰进货。对不上的行要人自己选，勾了没选品项的会拦住。 */
+let _mei=null;
+const MEI_OPEX=/gas|煤气|dishwash|bleach|handwash|floor cleaner|table cleaner|detergent|themarl|thermal|收据卷纸|洗碗|漂白|洗手|抹地|抹桌|洗衣/i;
+function meiNum(v){if(v==null||v==='')return null;const n=typeof v==='number'?v:parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?null:n;}
+// 把品名拆成「词」：英文单词 + 中文连续段；顺序不同也能对上（Excel 是 英文\n中文，系统里有的是 中文 英文）
+function meiTokens(t){const s=String(t||'').toLowerCase();return [...new Set([...(s.match(/[a-z0-9]+/g)||[]),...(s.match(/[一-鿿]+/g)||[])])].sort();}
+function meiKey(t){return meiTokens(t).join('|');}
+function meiCJK(t){return (String(t||'').match(/[一-鿿]{2,}/g)||[]);}
+/* 解析：rows＝一张表的二维数组。找每个 ITEM 表头，往下读到 Total/下一个表头/连续 3 行空；只留数量>0 的行。纯函数，可单独测试。 */
+function meiParseRows(rows,sheet){
+  const out=[];const isHdr=v=>typeof v==='string'&&v.trim().toUpperCase()==='ITEM';
+  for(let r=0;r<rows.length;r++){const row=rows[r]||[];
+    for(let c=0;c<row.length;c++){if(!isHdr(row[c]))continue;
+      let hint='';for(let rr=r-1;rr>=Math.max(0,r-3)&&!hint;rr--){const v=(rows[rr]||[])[c-1];if(typeof v==='string'&&v.trim()&&!/^(no\.?|item|total)/i.test(v.trim()))hint=v.trim();}
+      const items=[];let empty=0;
+      for(let rr=r+1;rr<rows.length;rr++){const R=rows[rr]||[];const q0=R[c+3];
+        if(typeof q0==='string'&&q0.trim().toLowerCase()==='total')break;
+        if(isHdr(R[c]))break;
+        const nm=R[c];
+        if(typeof nm==='string'&&nm.trim()){empty=0;if(/^total/i.test(nm.trim()))continue;
+          items.push({name:nm.replace(/\s*\n\s*/g,' ').trim(),uom:String(R[c+1]==null?'':R[c+1]).replace(/\s*\n\s*/g,' ').trim(),price:meiNum(R[c+2]),qty:meiNum(R[c+3]),total:meiNum(R[c+4]),row:rr+1});}
+        else{empty++;if(empty>=3)break;}}
+      if(!items.length)continue;
+      const opex=items.every(i=>MEI_OPEX.test(i.name));
+      const lines=items.filter(i=>i.qty>0).map(i=>{const calc=+((i.price||0)*i.qty).toFixed(2);
+        const chk=(i.price!=null&&i.total!=null&&Math.abs(calc-i.total)>0.05);return Object.assign({},i,{calc,chk,noPrice:!(i.price>0)});});
+      if(lines.length)out.push({sheet,hint,row:r+1,opex,lines});}}
+  return out;
+}
+async function meiReadFile(file){
+  if(!window.XLSX)await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellStyles:true});const blocks=[];   /* cellStyles:true 才会读到隐藏的行/列 */
+  wb.SheetNames.forEach((nm,i)=>{const meta=(wb.Workbook&&wb.Workbook.Sheets&&wb.Workbook.Sheets[i])||{};if(meta.Hidden)return;   // 隐藏的工作表不读
+    const ws=wb.Sheets[nm];if(!ws||!ws['!ref'])return;const rg=XLSX.utils.decode_range(ws['!ref']);
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true,blankrows:true});
+    const hr=ws['!rows']||[],hc=ws['!cols']||[];
+    rows.forEach((row,r)=>{if(hr[r+rg.s.r]&&hr[r+rg.s.r].hidden){rows[r]=[];return;}   // 隐藏的行、列不读（旧数据常藏在里面）
+      for(let c=0;c<row.length;c++){if(hc[c+rg.s.c]&&hc[c+rg.s.c].hidden)row[c]=null;}});
+    meiParseRows(rows,nm).forEach(b=>blocks.push(b));});
+  return blocks;
+}
+function meiPool(){const pool=[];supplierList().forEach(v=>{ensureGridCat(v.name).forEach(c=>pool.push({sup:v.name,cid:c.cid,name:c.name,key:meiKey(c.name),cjk:meiCJK(c.name),lat:meiTokens(c.name).filter(t=>/^[a-z0-9]+$/.test(t)),uom:c.uom||''}));});return pool;}
+function meiBigram(a,b){const A=invBigrams(a),B=invBigrams(b);if(!A.size||!B.size)return 0;let x=0;A.forEach(g=>{if(B.has(g))x++;});return x/Math.min(A.size,B.size)*0.6+x/(A.size+B.size-x)*0.4;}
+/* 对品项：记住的对照 > 品名词完全一样 > 中文名一样且只有一个 >（猜）。只有前三种才自动勾。 */
+function meiMatch(name,pool){
+  const al=(d().meiAlias||{})[meiKey(name)];
+  if(al){const p=pool.find(x=>x.sup===al.sup&&x.name===al.name);if(p)return {p,how:'alias',on:true};}
+  const k=meiKey(name);const ex=pool.filter(p=>p.key===k);
+  if(ex.length===1)return {p:ex[0],how:'exact',on:true};
+  if(ex.length>1)return {p:ex[0],how:'multi',on:false};
+  // 中文段和英文词「全都」出现在系统品名里才算有把握（只共用一部分，例如「黄盖/青盖 普通酱油」，不算）
+  const cj=meiCJK(name),lat=meiTokens(name).filter(t=>/^[a-z0-9]+$/.test(t));
+  if(cj.length){const sure=pool.filter(p=>cj.every(x=>p.cjk.includes(x))&&lat.every(t=>p.lat.includes(t)));
+    if(sure.length===1)return {p:sure[0],how:'cn',on:true};
+    const hit=sure.length?sure:pool.filter(p=>p.cjk.some(x=>cj.includes(x)));
+    if(hit.length){hit.sort((a,b)=>meiBigram(name,b.name)-meiBigram(name,a.name));return {p:hit[0],how:'multi',on:false};}}
+  let best=null,bs=0;pool.forEach(p=>{const s=meiBigram(name,p.name);if(s>bs){bs=s;best=p;}});
+  if(best&&bs>=0.5)return {p:best,how:'guess',on:false};
+  return null;
+}
+function meiBuild(){
+  const v=_mei,pool=meiPool();v.pool=pool;v.lines=[];
+  v.blocks.forEach((b,bi)=>b.lines.forEach((l,li)=>{const m=meiMatch(l.name,pool);
+    v.lines.push(Object.assign({},l,{bi,sup:m?m.p.sup:'',cid:m?m.p.cid:'',sname:m?m.p.name:'',how:m?m.how:'',on:!!(m&&m.on)&&!b.opex,edit:false}));}));
+}
+async function meiImport(){
+  const zh=LANG==="zh";
+  if(isAgg())return alert(zh?'请先在右上角选好是哪一间分店（不能在「全部分店」里导入）':'Pick an outlet first');
+  if(!subCanW('monthend'))return alert(zh?'这个岗位不能改月末盘点':'Not allowed');
+  const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx,.xls,.xlsm';
+  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
+    let blocks;try{blocks=await meiReadFile(f);}catch(e){return alert(zh?'读不了这个文件。读取 Excel 需要联网；请确认是 .xlsx 文件。':'Cannot read file');}
+    if(!blocks.length)return alert(zh?'没有读到盘点表（要有「ITEM / Uom / Unit Price / Qty」表头，并且数量大于 0 的品项）':'No count tables found');
+    _mei={file:f.name,blocks,month:prevMonthOf(TODAY.slice(0,7)),pmode:'sys',lines:[]};meiBuild();meiReview();};
+  inp.click();
+}
+function meiOpts(sel){const zh=LANG==="zh";let h=`<option value="">${zh?'没认出，请先选品项':'Not matched — pick an item'}</option>`;
+  const by={};_mei.pool.forEach(p=>{(by[p.sup]=by[p.sup]||[]).push(p);});
+  Object.keys(by).forEach(s=>{h+=`<optgroup label="${oEsc(s)}">`+by[s].map(p=>`<option value="${oEsc(p.sup)}\u0001${oEsc(p.cid)}" ${(p.sup===sel.sup&&p.cid===sel.cid)?'selected':''}>${oEsc(p.name)}</option>`).join('')+`</optgroup>`;});return h;}
+function meiBadge(l){const zh=LANG==="zh";
+  if(l.how==='guess')return `<span class="pill p-a">${zh?'猜的，请核对':'guess'}</span>`;if(l.how==='multi')return `<span class="pill p-a">${zh?'有几个像的，请选':'several'}</span>`;
+  if(!l.cid)return `<span class="pill p-r">${zh?'没认出':'no match'}</span>`;return '';}
+function meiRowHTML(i){const zh=LANG==="zh",l=_mei.lines[i],b=_mei.blocks[l.bi];
+  const shown=(l.edit||!l.cid||l.how==='guess'||l.how==='multi');
+  const sel=shown?`<select style="${(l.on&&!l.cid)||!l.cid?'border-color:#b42318;':''}" onchange="meiPick(${i},this.value)">${meiOpts(l)}</select>`:`<div class="mini">→ ${oEsc(l.sup)} · <b>${oEsc(l.sname)}</b> <a href="javascript:void(0)" onclick="meiSet(${i},'edit',true)">${zh?'改':'edit'}</a></div>`;
+  const diff=l.chk?` <span class="pill p-r">${zh?`文件写 ${money(l.total)}，数量×单价＝${money(l.calc)}`:`file ${money(l.total)} ≠ ${money(l.calc)}`}</span>`:'';
+  const np=l.noPrice?` <span class="pill p-a">${zh?'Excel 没单价':'no price'}</span>`:'';
+  return `<div class="odc ${l.on?'':'inv-off'}" id="mei-${i}"><div class="odc-h"><label class="inv-ck"><input type="checkbox" ${l.on?'checked':''} onchange="meiSet(${i},'on',this.checked)"><span class="odc-n">${oEsc(l.name)} ${meiBadge(l)}</span></label>
+    <div class="mini" style="margin-left:auto;">${+(+l.qty).toFixed(3)} ${oEsc(l.uom)} × ${l.price==null?'—':money(l.price)} = <b>${money(l.calc)}</b></div></div>${diff}${np}<div class="fr" style="margin:6px 0 0;">${sel}</div></div>`;}
+function meiReview(){
+  const zh=LANG==="zh",v=_mei;const on=ym=>ym;
+  const groups=v.blocks.map((b,bi)=>{const ls=v.lines.map((l,i)=>[l,i]).filter(([l])=>l.bi===bi);const sub=ls.reduce((s,[l])=>s+l.calc,0);
+    return `<div style="margin:10px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><b>${oEsc(b.sheet)}${b.hint?' · '+oEsc(b.hint):''}</b><span class="mini">${money(sub)}</span>
+      <label class="mini" style="margin-left:auto;display:flex;gap:4px;align-items:center;"><input type="checkbox" ${b.opex?'':'checked'} onchange="meiBlock(${bi},this.checked)">${zh?'计入库存':'count as stock'}</label>${b.opex?`<span class="pill p-a">${zh?'像开销（煤气/洗洁精/卷纸），默认不导入':'looks like OpEx'}</span>`:''}</div>`+ls.map(([l,i])=>meiRowHTML(i)).join('');}).join('');
+  const bar=`<option value="sys" ${v.pmode==='sys'?'selected':''}>${zh?'用系统规则（当月进货单价的中位数；没有进货价才用 Excel 的价）':'System rule (median purchase price)'}</option><option value="file" ${v.pmode==='file'?'selected':''}>${zh?'全部用 Excel 里的单价（以后改数量会按系统规则重算）':'Use Excel unit price'}</option>`;
+  openForm(`<h3>${zh?'导入月末盘点':'Import month-end count'} <span class="x" onclick="closeM()">×</span></h3>
+    <div class="hint">${oEsc(v.file)} · ${zh?`写进「${oEsc(outletObj().name)}」的月末盘点。只写盘点记录，不会改库存数量，也不会动进货。`:''}</div>
+    <div class="fg3"><div class="fr"><label>${zh?'盘点月份':'Month'}</label><input type="month" value="${v.month}" onchange="_mei.month=this.value;meiTotals()"></div>
+      <div class="fr" style="grid-column:span 2;"><label>${zh?'单价':'Price'}</label><select onchange="_mei.pmode=this.value;meiTotals()">${bar}</select></div></div>
+    <div class="odtot" style="position:static;margin:8px 0 4px;"><span>${zh?'将导入':'Import'} <b id="mei-n">0</b> ${zh?'项':'items'}</span><span id="mei-amt" class="mini" style="color:#ddd;"></span></div>
+    <div class="mini" id="mei-note" style="margin:4px 0 8px;"></div>
+    <div class="odl" style="max-height:42vh;">${groups}</div>
+    <button class="btn block brand" style="margin-top:6px;" onclick="meiApply()">${zh?'确认写入月末盘点':'Save'}</button>`);
+  meiTotals();
+}
+function meiRow(i){const row=document.getElementById('mei-'+i);if(row)row.outerHTML=meiRowHTML(i);}
+function meiSet(i,f,val){const l=_mei.lines[i];l[f]=val;if(f==='on'&&val&&!l.cid){l.on=false;meiRow(i);meiTotals();return alert(LANG==="zh"?'先选好系统里的品项，再勾选':'Pick an item first');}
+  meiRow(i);meiTotals();}
+function meiPick(i,val){const l=_mei.lines[i];if(!val){l.cid='';l.sup='';l.sname='';l.how='';l.on=false;}else{const [s,c]=val.split('\u0001');const p=_mei.pool.find(x=>x.sup===s&&x.cid===c);if(p){l.sup=p.sup;l.cid=p.cid;l.sname=p.name;l.how='manual';l.on=true;}}meiRow(i);meiTotals();}
+function meiBlock(bi,on){_mei.lines.forEach((l,i)=>{if(l.bi===bi){l.on=!!(on&&l.cid&&['exact','cn','alias','manual'].includes(l.how));}});   /* 猜的/几个像的不会被「计入库存」一键勾上 */ _mei.blocks[bi].opex=!on;meiReview();}
+function meiPrice(l){if(_mei.pmode==='sys'&&l.sup&&l.cid){const u=gridUnitPrice('monthend',l.sup,l.cid,_mei.month);if(u>0)return u;}return l.price>0?l.price:0;}
+function meiTotals(){const v=_mei;const on=v.lines.filter(l=>l.on&&l.cid);
+  const amt=on.reduce((s,l)=>s+l.qty*meiPrice(l),0);const fileAmt=on.reduce((s,l)=>s+(l.total!=null?l.total:l.calc),0);
+  const n=document.getElementById('mei-n'),a=document.getElementById('mei-amt'),t=document.getElementById('mei-note');
+  if(n)n.textContent=on.length;if(a)a.textContent=(LANG==="zh"?'盘点金额 ':'Value ')+money(amt);
+  if(t){const bad=on.filter(l=>l.chk).length,np=on.filter(l=>meiPrice(l)<=0).length;
+    const off=v.lines.filter(l=>!(l.on&&l.cid)),offAmt=off.reduce((s,l)=>s+l.calc,0),offOp=off.filter(l=>v.blocks[l.bi].opex).reduce((s,l)=>s+l.calc,0);
+    t.innerHTML=(off.length?`<b style="color:#b45309;">${LANG==="zh"?`还有 ${off.length} 行没勾（共 ${money(offAmt)}${offOp?`，其中开销 ${money(offOp)} 本来就不算库存`:''}）`:`${off.length} rows not selected`}</b><br>`:'')+(Math.abs(amt-fileAmt)>0.05?`${LANG==="zh"?'Excel 里这些格子的「Total」加起来是':'File totals add up to'} <b>${money(fileAmt)}</b>${LANG==="zh"?`，和上面按「数量×单价」算的不一样${bad?`（${bad} 行文件自己的合计写错了，红色标出）`:''}。系统用数量×单价。`:''}<br>`:'')+(np?`<span style="color:#b42318;">${np} ${LANG==="zh"?'项没有单价，金额会是 0':'without price'}</span>`:'');}}
+async function meiApply(){
+  const zh=LANG==="zh",v=_mei;
+  if(isAgg()||!subCanW('monthend'))return alert(zh?'这个岗位/视图不能写入':'Not allowed');
+  if(!/^\d{4}-\d{2}$/.test(v.month||''))return alert(zh?'请选盘点月份':'Pick a month');
+  const on=v.lines.filter(l=>l.on);
+  const noItem=on.filter(l=>!l.cid);if(noItem.length)return alert((zh?'这些行勾了但没选系统品项，请先选好（或取消勾选）：\n':'Pick items for:\n')+noItem.slice(0,12).map(l=>'• '+l.name).join('\n'));
+  if(!on.length)return alert(zh?'没有要导入的品项':'Nothing to import');
+  const seen={},dup=[];on.forEach(l=>{const k=l.sup+'\u0001'+l.cid;if(seen[k])dup.push(l.name+' ＋ '+seen[k].name+' → '+l.sname);else seen[k]=l;});
+  if(dup.length)return alert((zh?'下面这些行对到了同一个系统品项（会互相覆盖），请改其中一个：\n':'Same item twice:\n')+dup.slice(0,10).map(s=>'• '+s).join('\n'));
+  const noPrice=on.filter(l=>meiPrice(l)<=0);
+  const arr=d().monthEnd=d().monthEnd||[];let overwrite=0;
+  on.forEach(l=>{const date=gridDates('monthend',l.sup,v.month)[0];if(arr.some(r=>r.supplier===l.sup&&r.cid===l.cid&&r.date===date&&+r.qty>0))overwrite++;});
+  const total=on.reduce((s,l)=>s+l.qty*meiPrice(l),0);
+  const off=v.lines.filter(l=>!l.on),offAmt=off.reduce((s,l)=>s+l.calc,0),offOp=off.filter(l=>v.blocks[l.bi].opex).reduce((s,l)=>s+l.calc,0),offLeft=off.filter(l=>!v.blocks[l.bi].opex);
+  if(!confirm(zh?`写入 ${on.length} 项到 ${outletObj().name} ${monthLabel2(v.month)} 的月末盘点，合计 ${money(total)}。${overwrite?`\n其中 ${overwrite} 项原来已经有盘点数量，会被这次的数字盖掉（没在 Excel 里的品项不会动）。`:''}${noPrice.length?`\n${noPrice.length} 项没有单价，金额是 0。`:''}\n另有 ${off.length} 行没导入（共 ${money(offAmt)}${offOp?`，其中开销 ${money(offOp)} 不算库存`:''}）${offLeft.length?`——没导入的有 ${offLeft.length} 行不是开销，库存会比实际少，确定吗？`:'。'}\n继续？`:'Import?'))return;
+  d().meiAlias=d().meiAlias||{};
+  on.forEach(l=>{
+    const date=gridDates('monthend',l.sup,v.month)[0],cat=gridCatRow(l.sup,l.cid),unit=meiPrice(l);
+    let rec=arr.find(r=>r.supplier===l.sup&&r.cid===l.cid&&r.date===date);
+    if(!rec){rec={supplier:l.sup,date,cid:l.cid,item:cat?cat.name:l.sname,code:cat?cat.code:'',qty:0,weight:0,unitPrice:0,price:0,note:''};arr.push(rec);}
+    rec.cid=l.cid;rec.item=cat?cat.name:l.sname;rec.unitPrice=unit;rec.qty=l.qty;rec.price=+(l.qty*unit).toFixed(2);delete rec.cu;delete rec.cq;delete rec.cn;
+    if(cat){rec.code=cat.code;rec.uom=cat.uom||'';}rec.invoice=gridInv('monthend',l.sup,date);
+    d().meiAlias[meiKey(l.name)]={sup:l.sup,name:cat?cat.name:l.sname};});
+  auditLog("导入月末盘点",`${outletObj().name} ${monthLabel2(v.month)} ${on.length}项 合计${money(total)}（${v.file}）`,"","");
+  await save();closeM();
+  alert(zh?`已写入 ${on.length} 项，月末盘点合计 ${money(total)}。下个月同样的品名会自动对上。`:'Imported');
+  render();
+}
 
 let bomSort='cp',bomFilter='all';
 function bomSortSet(v){bomSort=v;render();}function bomFilterSet(v){bomFilter=v;render();}
@@ -6501,7 +6664,9 @@ function monthMedianPrice(sup,item,month){
 function gridUnitPrice(mod,sup,cid,month){
   const c=gridCatRow(sup,cid);if(!c)return 0;
   if(mod==='monthend'){const med=monthMedianPrice(sup,c.name,month);if(med>0)return med;}
-  return +c.price||0;
+  if(+c.price>0)return +c.price;
+  if(mod==='monthend'){const r=(d().monthEnd||[]).find(x=>x.supplier===sup&&x.cid===cid&&(x.date||'').slice(0,7)===month&&+x.unitPrice>0);if(r)return +r.unitPrice;}   // 没有进货价、品项也没设价：沿用这格已记的单价（例如 Excel 导入的），不要改一次数量就变 0
+  return 0;
 }
 async function setGridQty(mod,sup,cid,date,val){
   const qty=+val||0;const cfg=ledgerCfg(mod);d()[cfg.arr]=d()[cfg.arr]||[];const arr=d()[cfg.arr];
@@ -6509,7 +6674,7 @@ async function setGridQty(mod,sup,cid,date,val){
   let rec=arr.find(r=>r.supplier===sup&&r.cid===cid&&r.date===date);const oldQty=rec?+rec.qty||0:0;
   if(qty<=0){if(rec){if(mod==='purchase')unreceivePur(rec);if(mod==='monthend'&&+rec.pcs>0){rec.qty=0;rec.price=0;}else arr.splice(arr.indexOf(rec),1);}}
   else{if(!rec){rec={supplier:sup,date,cid,item,code:cat?cat.code:'',qty:0,weight:0,unitPrice:unit,price:0,note:''};arr.push(rec);}
-    rec.cid=cid;rec.item=item;rec.unitPrice=unit;rec.qty=qty;rec.price=+(qty*unit).toFixed(2);if(mod==='monthend'){delete rec.cu;delete rec.cq;delete rec.cn;}   // 多单位显示字段只由卡片视图的 meCount 重新写if(cat){rec.code=cat.code;rec.uom=cat.uom||'';}rec.invoice=gridInv(mod,sup,date);
+    rec.cid=cid;rec.item=item;rec.unitPrice=unit;rec.qty=qty;rec.price=+(qty*unit).toFixed(2);if(mod==='monthend'){delete rec.cu;delete rec.cq;delete rec.cn;}   /* 多单位显示字段只由卡片视图的 meCount 重新写 */ if(cat){rec.code=cat.code;rec.uom=cat.uom||'';}rec.invoice=gridInv(mod,sup,date);
     if(mod==='purchase'){const dq=qty-oldQty;if(dq>0)invReceive(item,dq,dq*unit,null,null,date);else if(dq<0)invUnreceive(item,-dq,(-dq)*unit,rec);}}
   gridRecalc(mod,sup);gridSave(mod,sup); // 即时算合计；存档延后防卡
 }
@@ -7035,7 +7200,7 @@ function pgLedger(mod){
         <div class="kpi sup-sum-3"><div class="k">${zh?'供应商':'Suppliers'}</div><div class="v sm">${rows.length}</div><div class="mini">${zh?'点下面一家开始录':'tap one to start'}</div></div></div>
       <input class="sup-search" type="search" placeholder="${zh?'搜索供应商…':'Search suppliers…'}" value="${oEsc(supQuery||'')}" oninput="supFilter(this.value)" autocomplete="off">
       <div class="hint" style="margin-top:8px;">${zh?"点一家 → 选月份 → 直接在表格填数量，今天录过的会排在最前面。":"Tap a supplier → pick a month → type quantities. Suppliers entered today come first."}</div>
-      ${writable?`<div class="dv-tools">${mod==='purchase'&&AUTH()?`<button class="btn brand sm" onclick="invScan('')">${zh?'拍照识别':'Scan invoice'}</button>`:''}<button class="btn ghost sm" onclick="addSupplier()">+ ${zh?"新增供应商":"Add Supplier"}</button>${actm([{l:supManage?(zh?'完成管理':'Done managing'):(zh?'管理供应商（改名/删除）':'Manage suppliers'),on:'supManage=!supManage;render()'},{l:zh?'批量导入':'Bulk import',on:"bulkAddForm('supplier')"},sups.length&&{l:zh?'清空全部':'Clear all',on:'clearSuppliers()',danger:true}])}</div>`:''}
+      ${writable?`<div class="dv-tools">${mod==='monthend'?`<button class="btn brand sm" onclick="meiImport()">${zh?'导入 Excel 盘点':'Import Excel count'}</button>`:''}${mod==='purchase'&&AUTH()?`<button class="btn brand sm" onclick="invScan('')">${zh?'拍照识别':'Scan invoice'}</button>`:''}<button class="btn ghost sm" onclick="addSupplier()">+ ${zh?"新增供应商":"Add Supplier"}</button>${actm([{l:supManage?(zh?'完成管理':'Done managing'):(zh?'管理供应商（改名/删除）':'Manage suppliers'),on:'supManage=!supManage;render()'},{l:zh?'批量导入':'Bulk import',on:"bulkAddForm('supplier')"},sups.length&&{l:zh?'清空全部':'Clear all',on:'clearSuppliers()',danger:true}])}</div>`:''}
       <div id="supList">${cards}</div>`;
   }
   // —— 单一供应商：按月整表录入（网格）——
