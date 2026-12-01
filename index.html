@@ -935,7 +935,9 @@ html.ui2 .hint{background:transparent!important;border:0!important;padding:2px 2
 
 
 /* ---- 订单详情（mk92）：表格改卡片 ---- */
-.odl{display:grid;gap:10px;max-height:56vh;overflow:auto;padding:2px;margin-top:8px;}
+.odl{display:grid;gap:10px;max-height:56vh;overflow:auto;padding:2px;margin-top:8px;}.odl>*{min-width:0;}
+/* 导入核对窗（月末盘点/POS）电脑上可以拖右下角放大缩小：最小＝打开时的大小，最大＝整个屏幕（mResizable） */
+@media(min-width:761px){.m.m-rs{resize:both;display:flex;flex-direction:column;min-width:560px;max-width:100vw!important;max-height:100vh!important;}.m.m-rs>*{flex-shrink:0;}.m.m-rs .odl{flex:1 1 auto;flex-shrink:1;max-height:none!important;min-height:140px;}}
 @media(min-width:761px){.odl{grid-template-columns:1fr 1fr;}}
 .odc{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:12px;}
 .odc-h{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;}.odc-n{font-weight:700;font-size:14px;line-height:1.4;word-break:break-word;}
@@ -1527,7 +1529,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk217";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk218";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -4166,7 +4168,7 @@ function posReview(){
     <div class="odl" style="max-height:40vh;">${rows}</div>
     <div class="odtot" style="position:static;margin-bottom:4px;"><span>${zh?'将导入':'Import'} <b id="pos-n">0</b> ${zh?'道菜':'dishes'} · <b id="pos-q">0</b> ${zh?'份':'pcs'}</span><span id="pos-amt" class="mini" style="color:#ddd;"></span></div>
     ${existing?`<div class="seg" style="margin:8px 0;"><button class="${v.mode==='replace'?'active':''}" onclick="_pos.mode='replace';posReview()">${zh?'覆盖本月已有的':'Replace'} (${existing})</button><button class="${v.mode==='add'?'active':''}" onclick="_pos.mode='add';posReview()">${zh?'加到已有的上面':'Add'}</button></div>`:''}
-    <button class="btn block brand" style="margin-top:6px;" onclick="posApply()">${zh?'写入本月销量':'Save'}</button>`);
+    <button class="btn block brand" style="margin-top:6px;" onclick="posApply()">${zh?'写入本月销量':'Save'}</button>`);mResizable('pos');
   posTotals();
 }
 function posCol(k,i){_pos.cols[k]=i;posBuild();posReview();}
@@ -4299,7 +4301,7 @@ function meiRowHTML(i){const zh=LANG==="zh",l=_mei.lines[i],b=_mei.blocks[l.bi];
 function meiReview(){
   const zh=LANG==="zh",v=_mei;const on=ym=>ym;
   const groups=v.blocks.map((b,bi)=>{const ls=v.lines.map((l,i)=>[l,i]).filter(([l])=>l.bi===bi);const sub=ls.reduce((s,[l])=>s+l.calc,0);if(!ls.length)return '';
-    return `<div style="margin:10px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><b>${oEsc(b.sheet)}${b.hint?' · '+oEsc(b.hint):''}</b><span class="mini">${money(sub)}</span>
+    return `<div style="grid-column:1/-1;margin:10px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><b>${oEsc(b.sheet)}${b.hint?' · '+oEsc(b.hint):''}</b><span class="mini">${money(sub)}</span>
       <label class="mini" style="margin-left:auto;display:flex;gap:4px;align-items:center;"><input type="checkbox" ${b.opex?'':'checked'} onchange="meiBlock(${bi},this.checked)">${zh?'计入库存':'count as stock'}</label>${b.opex?`<span class="pill p-a">${zh?'像开销（煤气/洗洁精/卷纸），默认不导入':'looks like OpEx'}</span>`:''}</div>`+ls.map(([l,i])=>meiRowHTML(i)).join('');}).join('');
   const bar=`<option value="sys" ${v.pmode==='sys'?'selected':''}>${zh?'用系统规则（当月进货单价的中位数；没有进货价才用 Excel 的价）':'System rule (median purchase price)'}</option><option value="file" ${v.pmode==='file'?'selected':''}>${zh?'全部用 Excel 里的单价（以后改数量会按系统规则重算）':'Use Excel unit price'}</option>`;
   openForm(`<h3>${zh?'导入月末盘点':'Import month-end count'} <span class="x" onclick="closeM()">×</span></h3>
@@ -4312,7 +4314,7 @@ function meiReview(){
     <div class="odtot" style="position:static;margin:8px 0 4px;"><span>${zh?'将导入':'Import'} <b id="mei-n">0</b> ${zh?'项':'items'}</span><span id="mei-amt" class="mini" style="color:#ddd;"></span></div>
     <div class="mini" id="mei-note" style="margin:4px 0 8px;"></div>
     <div class="odl" style="max-height:42vh;">${groups}</div>
-    <button class="btn block brand" style="margin-top:6px;" onclick="meiApply()">${zh?'确认写入月末盘点':'Save'}</button>`);
+    <button class="btn block brand" style="margin-top:6px;" onclick="meiApply()">${zh?'确认写入月末盘点':'Save'}</button>`);mResizable('mei');
   meiTotals();
 }
 function meiDefSup(name,sheet){const s=supplierList().map(v=>v.name);const f=re=>s.find(x=>re.test(x));
@@ -6825,8 +6827,14 @@ function goProcSub(p){selSupplier=null;nav(p);}
 const OPEX_ZH={rent:'店面租金',commission:'商场抽成',salaries:'薪资总额',epf:'EPF（雇主）',socso:'SOCSO',eis:'EIS 就业保险',levy:'人头税 Levy',ot:'加班费 OT',utilities:'水电',water:'水费',electric:'电费',gas:'煤气',dish:'洗碗水·清洁用品',paper:'复印卷纸',cons:'耗材合计（没分项）',marketing:'营销',maintenance:'维修',wifi:'Wi-Fi',misc:'杂项',insurance:'保险',accounting:'会计费',pos:'POS 月租',cleaning:'垃圾清理'};
 /* 弹窗标题前的表情/符号统一去掉（mk93）*/
 function tidyModalTitle(){const h=document.querySelector('#mbox h3');if(!h)return;const n=h.firstChild;if(n&&n.nodeType===3){const t=n.nodeValue.replace(/^[\s\u2190-\u2BFF\u{1F000}-\u{1FFFF}\uFE0F\u200D+]+/u,'');if(t!==n.nodeValue)n.nodeValue=t;}}
-function openForm(html){const mb=document.getElementById('mbox');mb.classList.remove('m-wide');mb.innerHTML=html;document.getElementById('mbg').classList.add('show');tidyModalTitle();}
+function openForm(html){const mb=document.getElementById('mbox');mb.classList.remove('m-wide');mb.classList.remove('m-rs');mb.style.width='';mb.style.height='';mb.style.minHeight='';mb.dataset.rsKey='';mb.innerHTML=html;document.getElementById('mbg').classList.add('show');tidyModalTitle();}
 
+function mResizable(key){   /* 打开后调用：电脑上（≥761px）这个窗可以拖右下角改大小；同一种窗重画时保留你拉好的大小 */
+  if(window.innerWidth<761)return;const mb=document.getElementById('mbox');if(!mb)return;
+  window._mRs=window._mRs||{};if(!window._mRs[key])window._mRs[key]={min:Math.min(mb.offsetHeight,window.innerHeight),w0:mb.offsetWidth};
+  const o=window._mRs[key];mb.classList.add('m-rs');mb.dataset.rsKey=key;mb.style.minHeight=o.min+'px';mb.style.height=(o.h||o.min)+'px';mb.style.width=(o.w||o.w0||560)+'px';
+  if(!mb._rsObs&&window.ResizeObserver){mb._rsObs=new ResizeObserver(()=>{const k=mb.dataset.rsKey;if(!k||!mb.classList.contains('m-rs'))return;const z=window._mRs[k];if(z&&mb.style.height){z.w=mb.offsetWidth;z.h=mb.offsetHeight;}});mb._rsObs.observe(mb);}
+}
 /* ---- 供应商主档（复用 vendors）---- */
 function supplierList(){return d().vendors||[];}
 async function addSupplier(){const n=prompt(LANG==="zh"?"新供应商名称 Supplier name":"Supplier name");if(!n||!n.trim())return;const id=Math.max(0,...supplierList().map(v=>v.id))+1;d().vendors.push({id,name:n.trim(),terms:30});auditLog("新增供应商",n.trim(),"","");await save();render();}
