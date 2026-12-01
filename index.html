@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk195";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk196";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -4169,22 +4169,32 @@ function meiOpexForm(){
   if(!/^\d{4}-\d{2}$/.test(m||''))return alert(zh?'请先选盘点月份':'Pick a month');
   const L=((d().costConfig||{}).opexLeft||{});const prev=(L[prevMonthOf(m)]||{}).left||{};const cur=L[m]||{};
   const val=(o,k)=>o&&o[k]!=null?o[k]:'';
-  const row=([k,n])=>`<div class="card" style="padding:12px;margin:8px 0;"><b>${n}</b> <span class="mini">${zh?'月底剩（Excel）':'closing'} ${money(s[k])}</span>
+  if(v.opexTotal==null)v.opexTotal=!(cur&&cur.mode==='cats');
+  const prevAll=prev.all!=null?prev.all:(['gas','dish','paper'].some(k=>prev[k]!=null)?+(['gas','dish','paper'].reduce((q,k)=>q+(+prev[k]||0),0)).toFixed(2):'');
+  const totBlock=`<div id="oc_totbox" class="card" style="padding:12px;margin:8px 0;${v.opexTotal?'':'display:none;'}"><b>${zh?'耗材合计':'Total'}</b> <span class="mini">${zh?'月底剩（Excel 三项合计）':'closing'} ${money(s.total)}</span>
+    <div class="fg3" style="margin-top:6px;"><div class="fr"><label>${zh?'月初剩 RM':'Opening RM'}</label><input id="oc_o_all" type="number" inputmode="decimal" step="0.01" value="${(cur.open&&cur.open.all!=null)?cur.open.all:prevAll}" oninput="meiOpexCalc()"></div>
+      <div class="fr"><label>${zh?'本月买 RM':'Bought RM'}</label><input id="oc_b_all" type="number" inputmode="decimal" step="0.01" value="${(cur.buy&&cur.buy.all!=null)?cur.buy.all:''}" oninput="meiOpexCalc()"></div>
+      <div class="fr"><label>${zh?'本月花费 RM':'Spent RM'}</label><b id="oc_x_all" style="display:block;padding:10px 0;">—</b></div></div></div>`;
+  const row=([k,n])=>`<div class="card oc_cat" style="padding:12px;margin:8px 0;${v.opexTotal?'display:none;':''}"><b>${n}</b> <span class="mini">${zh?'月底剩（Excel）':'closing'} ${money(s[k])}</span>
     <div class="fg3" style="margin-top:6px;"><div class="fr"><label>${zh?'月初剩 RM':'Opening RM'}</label><input id="oc_o_${k}" type="number" inputmode="decimal" step="0.01" value="${val(cur.open,k)!==''?val(cur.open,k):(prev[k]!=null?prev[k]:'')}" oninput="meiOpexCalc()"></div>
       <div class="fr"><label>${zh?'本月买 RM':'Bought RM'}</label><input id="oc_b_${k}" type="number" inputmode="decimal" step="0.01" value="${val(cur.buy,k)}" oninput="meiOpexCalc()"></div>
       <div class="fr"><label>${zh?'本月花费 RM':'Spent RM'}</label><b id="oc_x_${k}" style="display:block;padding:10px 0;">—</b></div></div></div>`;
   openForm(`<h3>${zh?'记进运营开销':'Post to OpEx'} · ${monthLabel2(m)} <span class="x" onclick="closeM();meiReview()">×</span></h3>
     <div class="hint">${zh?'开销品是买来慢慢用的。<b>本月花费＝月初剩＋本月买－月底剩</b>。月底剩已经从 Excel 带来了，请填月初剩（上月没记过就自己填）和本月买了多少。':''}</div>
-    ${OPEXC_ROWS.map(row).join('')}
+    <label class="mini" style="display:flex;gap:6px;align-items:center;margin:6px 0;"><input type="checkbox" ${v.opexTotal?'checked':''} onchange="_mei.opexTotal=this.checked;document.getElementById('oc_totbox').style.display=this.checked?'':'none';document.querySelectorAll('.oc_cat').forEach(e=>e.style.display=this.checked?'none':'');meiOpexCalc()">${zh?'不分项，只填合计（月初剩合计、本月买合计）':'Total only'}</label>
+    ${totBlock}${OPEXC_ROWS.map(row).join('')}
     <div class="odtot" style="position:static;margin:8px 0;"><span>${zh?'三项合计：月初剩':'Totals: opening'} <b id="oc_to">0</b> · ${zh?'本月买':'bought'} <b id="oc_tb">0</b> · ${zh?'月底剩':'closing'} <b>${money(s.total)}</b></span><span>${zh?'花费':'Spent'} <b id="oc_tx">0</b></span></div>
     <div class="mini" id="oc_warn" style="color:#b42318;"></div>
     <button class="btn block brand" style="margin-top:8px;" onclick="meiPostOpex()">${zh?'确认记进运营开销':'Save'}</button>`);
   meiOpexCalc();
 }
 function meiOpexVals(){const s=meiOpexSums(),r={open:{},buy:{},left:{},spent:{}};let neg=[];
+  if(_mei.opexTotal){const g=id=>+((document.getElementById(id)||{}).value)||0;const o=g('oc_o_all'),b=g('oc_b_all');
+    r.total=true;r.open={all:o};r.buy={all:b};r.left={all:s.total};r.spent={all:+(o+b-s.total).toFixed(2),gas:0,dish:0,paper:0};if(r.spent.all<0)neg.push('耗材合计');
+    r.neg=neg;r.to=o;r.tb=b;r.tx=r.spent.all;r.leftSum=s.total;return r;}
   OPEXC_ROWS.forEach(([k,n])=>{const o=+(document.getElementById('oc_o_'+k)||{}).value||0,b=+(document.getElementById('oc_b_'+k)||{}).value||0;r.open[k]=o;r.buy[k]=b;r.left[k]=s[k];r.spent[k]=+(o+b-s[k]).toFixed(2);if(r.spent[k]<0)neg.push(n);});
-  r.neg=neg;r.to=OPEXC_ROWS.reduce((q,[k])=>q+r.open[k],0);r.tb=OPEXC_ROWS.reduce((q,[k])=>q+r.buy[k],0);r.tx=+OPEXC_ROWS.reduce((q,[k])=>q+r.spent[k],0).toFixed(2);return r;}
-function meiOpexCalc(){const r=meiOpexVals();OPEXC_ROWS.forEach(([k])=>{const e=document.getElementById('oc_x_'+k);if(e)e.textContent=money(r.spent[k]);});
+  r.leftSum=s.total;r.neg=neg;r.to=OPEXC_ROWS.reduce((q,[k])=>q+r.open[k],0);r.tb=OPEXC_ROWS.reduce((q,[k])=>q+r.buy[k],0);r.tx=+OPEXC_ROWS.reduce((q,[k])=>q+r.spent[k],0).toFixed(2);return r;}
+function meiOpexCalc(){const r=meiOpexVals();if(r.total){const e=document.getElementById('oc_x_all');if(e)e.textContent=money(r.spent.all);}else OPEXC_ROWS.forEach(([k])=>{const e=document.getElementById('oc_x_'+k);if(e)e.textContent=money(r.spent[k]);});
   const g=id=>document.getElementById(id);if(g('oc_to'))g('oc_to').textContent=money(r.to);if(g('oc_tb'))g('oc_tb').textContent=money(r.tb);if(g('oc_tx'))g('oc_tx').textContent=money(r.tx);
   if(g('oc_warn'))g('oc_warn').textContent=r.neg.length?((LANG==="zh"?'这几项算出来是负数（月初剩＋本月买 比 月底剩 还少），请检查：':'Negative: ')+r.neg.join('、')):'';}
 async function meiPostOpex(){
@@ -4192,10 +4202,16 @@ async function meiPostOpex(){
   if(isAgg()||!canW('opex')||!finWriter(curOutlet))return alert(zh?'这个岗位/视图不能改运营开销':'Not allowed');
   if(monthLocked(m))return alert(zh?monthLabel2(m)+' 已月末锁定，不能改运营开销（先到「月度核算」解锁）':'Locked');
   if(r.neg.length)return alert(zh?'有项目算出来是负数，请先检查月初剩/本月买：'+r.neg.join('、'):'Negative');
-  const o0=curOpex(m)||{};const old={gas:+o0.gas||0,dish:+o0.dish||0,paper:+o0.paper||0};
+  const o0=curOpex(m)||{};const old={gas:+o0.gas||0,dish:+o0.dish||0,paper:+o0.paper||0,cons:+o0.cons||0};
+  if(r.total){
+    if(!confirm(zh?`记进 ${outletObj().name} ${monthLabel2(m)} 的「运营开销」：\n• 耗材合计 ${money(r.spent.all)}（月初剩 ${money(r.to)} ＋ 本月买 ${money(r.tb)} － 月底剩 ${money(r.leftSum)}）\n煤气/洗碗水/复印卷纸三格会清成 0（原来 ${money(old.gas+old.dish+old.paper)}），合计这一格原来 ${money(old.cons)} 也会被盖掉。继续？`:'Post?'))return;
+    const o=materializeOpex(m);o.cons=r.spent.all;o.gas=0;o.dish=0;o.paper=0;
+    const x=d().costConfig=d().costConfig||{};x.opexLeft=x.opexLeft||{};x.opexLeft[m]={mode:'total',left:Object.assign({all:r.leftSum},meiOpexSums()),open:r.open,buy:r.buy};
+    auditLog("导入开销（月末盘点 Excel）",`${outletObj().name} ${monthLabel2(m)} 耗材合计 花费${money(r.spent.all)}＝月初剩${money(r.to)}＋买${money(r.tb)}－月底剩${money(r.leftSum)}`,money(old.gas+old.dish+old.paper+old.cons),money(r.spent.all));
+    await save();v.opexPosted=m;closeM();meiReview();return alert(zh?`已记进 ${monthLabel2(m)} 的运营开销（耗材合计 ${money(r.spent.all)}）。`:'Done');}
   if(!confirm(zh?`记进 ${outletObj().name} ${monthLabel2(m)} 的「运营开销」：\n• 煤气 ${money(r.spent.gas)}（原来 ${money(old.gas)}）\n• 洗碗水·清洁用品 ${money(r.spent.dish)}（原来 ${money(old.dish)}）\n• 复印卷纸 ${money(r.spent.paper)}（原来 ${money(old.paper)}）\n合计 ${money(r.tx)}（月初剩 ${money(r.to)} ＋ 本月买 ${money(r.tb)} － 月底剩 ${money(OPEXC_ROWS.reduce((q,[k])=>q+r.left[k],0))}）。\n这三项原来的数字会被盖掉。继续？`:'Post?'))return;
-  const o=materializeOpex(m);o.gas=r.spent.gas;o.dish=r.spent.dish;o.paper=r.spent.paper;
-  const x=d().costConfig=d().costConfig||{};x.opexLeft=x.opexLeft||{};x.opexLeft[m]={left:r.left,open:r.open,buy:r.buy};   // 月底剩留着，下个月当「月初剩」
+  const o=materializeOpex(m);o.gas=r.spent.gas;o.dish=r.spent.dish;o.paper=r.spent.paper;o.cons=0;
+  const x=d().costConfig=d().costConfig||{};x.opexLeft=x.opexLeft||{};x.opexLeft[m]={mode:'cats',left:r.left,open:r.open,buy:r.buy};   // 月底剩留着，下个月当「月初剩」
   auditLog("导入开销（月末盘点 Excel）",`${outletObj().name} ${monthLabel2(m)} 花费${money(r.tx)}＝月初剩${money(r.to)}＋买${money(r.tb)}－月底剩${money(OPEXC_ROWS.reduce((q,[k])=>q+r.left[k],0))}`,money(old.gas+old.dish+old.paper),money(r.tx));
   await save();v.opexPosted=m;closeM();meiReview();alert(zh?`已记进 ${monthLabel2(m)} 的运营开销（${money(r.tx)}）。`:'Done');}
 async function meiAddAll(){   // 把所有没认出的（开销块除外）一次新增到各自的默认供应商
@@ -4459,7 +4475,7 @@ function pgOpexBody(){
     [LANG==="zh"?"人工成本":"Labour",[["salaries","薪资总额","Salaries"],["epf","EPF (雇主13%)","EPF"],["socso","SOCSO","SOCSO"],["eis","EIS 就业保险","EIS"],["levy","人头税 Levy","Levy"],["ot","加班费 OT","Overtime"]]],
     [LANG==="zh"?"租金":"Rent",[["rent","店面租金","Rent"],["commission","商场抽成","Commission"]]],
     [LANG==="zh"?"水电":"Utilities",[["electricity","电费 TNB","Electricity"],["water","水费","Water"]]],
-    [LANG==="zh"?"耗材（煤气·洗碗水·复印卷纸）":"Consumables",[["gas","煤气","Gas"],["dish","洗碗水·清洁用品","Dishwash & cleaning"],["paper","复印卷纸","Receipt paper rolls"]]],
+    [LANG==="zh"?"耗材（煤气·洗碗水·复印卷纸）":"Consumables",[["gas","煤气","Gas"],["dish","洗碗水·清洁用品","Dishwash & cleaning"],["paper","复印卷纸","Receipt paper rolls"],["cons","耗材合计（没分项）","Consumables (total)"]]],
     [LANG==="zh"?"营销与广告费":"Marketing",[["marketing","营销与广告","Marketing & Ads"]]],
     [LANG==="zh"?"维修与保养":"Maintenance",[["maintenance","维修与保养","Maintenance"]]],
     [LANG==="zh"?"日常杂费":"Misc",[["wifi","Wi-Fi","Wifi"],["rubbish","垃圾清理","Rubbish"],["possaas","POS 月租","POS SaaS"],["accounting","会计费","Accounting"],["repair","维修","Repair"]]],
@@ -4497,12 +4513,12 @@ function backOpexM(){opexMSel=null;render();window.scrollTo(0,0);}
 function opexMGroups(){const zh=LANG==="zh";return [
   ["🏠 "+(zh?"租金":"Rent"),[["rent",zh?"店面租金":"Shop Rent"],["commission",zh?"商场抽成":"Mall Commission"]]],
   ["⚡ "+(zh?"水电":"Utilities"),[["electricity",zh?"电费 TNB":"Electricity TNB"],["water",zh?"水费":"Water"]]],
-  ["🧴 "+(zh?"耗材（煤气·洗碗水·复印卷纸）":"Consumables"),[["gas",zh?"煤气":"Gas"],["dish",zh?"洗碗水·清洁用品":"Dishwash & cleaning"],["paper",zh?"复印卷纸":"Receipt paper rolls"]]],
+  ["🧴 "+(zh?"耗材（煤气·洗碗水·复印卷纸）":"Consumables"),[["gas",zh?"煤气":"Gas"],["dish",zh?"洗碗水·清洁用品":"Dishwash & cleaning"],["paper",zh?"复印卷纸":"Receipt paper rolls"],["cons",zh?"耗材合计（没分项）":"Consumables (total)"]]],
   ["📣 "+(zh?"营销与广告费":"Marketing"),[["marketing",zh?"营销与广告 Marketing":"Marketing & Ads"]]],
   ["🔧 "+(zh?"维修与保养":"Maintenance"),[["maintenance",zh?"维修与保养 Maintenance":"Maintenance"]]],
   ["🧾 "+(zh?"日常杂费":"Misc"),[["wifi","Wi-Fi"],["rubbish",zh?"垃圾清理":"Rubbish"],["possaas",zh?"POS 月租":"POS SaaS"],["accounting",zh?"会计费":"Accounting"],["repair",zh?"维修杂项":"Repair"]]],
 ]; }
-const OPEXM_KEYS=["rent","commission","electricity","water","gas","dish","paper","marketing","maintenance","wifi","rubbish","possaas","accounting","repair"];
+const OPEXM_KEYS=["rent","commission","electricity","water","gas","dish","paper","cons","marketing","maintenance","wifi","rubbish","possaas","accounting","repair"];
 function opexMSubtotal(o,month){return OPEXM_KEYS.reduce((s,k)=>s+opexEffective(o,month,k),0);}
 function pgOpexM(){if(opexMSel)return pgOpexMBody();return finTabs('opexm')+pgOpexMBody();}
 function pgOpexMBody(){
@@ -4631,7 +4647,7 @@ function renderCharts(f){
     [LANG==="zh"?"人工":"Labour",(+ro.salaries||0)+(+ro.epf||0)+(+ro.socso||0)+(+ro.eis||0)+(+ro.levy||0)+(+ro.ot||0),"#2A5FA0"],
     [LANG==="zh"?"租金":"Rent",(+ro.rent||0)+(+ro.commission||0),"#C08A2E"],
     [LANG==="zh"?"水电":"Utils",(+ro.electricity||0)+(+ro.water||0),"#2E7D46"],
-    [LANG==="zh"?"耗材":"Consumables",(+ro.gas||0)+(+ro.dish||0)+(+ro.paper||0),"#1F8A8A"],
+    [LANG==="zh"?"耗材":"Consumables",(+ro.gas||0)+(+ro.dish||0)+(+ro.paper||0)+(+ro.cons||0),"#1F8A8A"],
     [LANG==="zh"?"杂费":"Misc",(+ro.wifi||0)+(+ro.rubbish||0)+(+ro.possaas||0)+(+ro.accounting||0)+(+ro.repair||0),"#6B4E9E"],
   ];
   const costTot=costParts.reduce((s,c)=>s+c[1],0);
@@ -5957,7 +5973,7 @@ const BUD_GROUPS=[
   ['人工成本',[['salaries','薪资总额'],['epf','EPF（雇主）'],['socso','SOCSO'],['eis','EIS 就业保险'],['levy','人头税 Levy'],['ot','加班费 OT']]],
   ['租金',[['rent','店面租金'],['commission','商场抽成']]],
   ['水电',[['electricity','电费 TNB'],['water','水费']]],
-  ['耗材（煤气·洗碗水·复印卷纸）',[['gas','煤气'],['dish','洗碗水·清洁用品'],['paper','复印卷纸']]],
+  ['耗材（煤气·洗碗水·复印卷纸）',[['gas','煤气'],['dish','洗碗水·清洁用品'],['paper','复印卷纸'],['cons','耗材合计（没分项）']]],
   ['营销与广告',[['marketing','营销与广告']]],
   ['维修与保养',[['maintenance','维修与保养']]],
   ['日常杂费',[['wifi','Wi-Fi'],['rubbish','垃圾清理'],['possaas','POS 月租'],['accounting','会计费'],['repair','维修']]],
@@ -6585,7 +6601,7 @@ function backSupplier(){selSupplier=null;ledgerMonth='all';render();window.scrol
 function goProcSub(p){selSupplier=null;nav(p);}
 
 /* ---- 简易表单弹窗（复用既有 #mbox/#mbg，不干扰 openM）---- */
-const OPEX_ZH={rent:'租金',commission:'佣金',salaries:'薪水',epf:'EPF 公积金',socso:'SOCSO 社险',levy:'外劳税 Levy',ot:'加班 OT',utilities:'水电',water:'水费',electric:'电费',gas:'煤气',dish:'洗碗水·清洁用品',paper:'复印卷纸',marketing:'营销',maintenance:'维修',wifi:'Wi-Fi',misc:'杂项',insurance:'保险',accounting:'会计费',pos:'POS 月租',cleaning:'垃圾清理'};
+const OPEX_ZH={rent:'租金',commission:'佣金',salaries:'薪水',epf:'EPF 公积金',socso:'SOCSO 社险',levy:'外劳税 Levy',ot:'加班 OT',utilities:'水电',water:'水费',electric:'电费',gas:'煤气',dish:'洗碗水·清洁用品',paper:'复印卷纸',cons:'耗材合计（没分项）',marketing:'营销',maintenance:'维修',wifi:'Wi-Fi',misc:'杂项',insurance:'保险',accounting:'会计费',pos:'POS 月租',cleaning:'垃圾清理'};
 /* 弹窗标题前的表情/符号统一去掉（mk93）*/
 function tidyModalTitle(){const h=document.querySelector('#mbox h3');if(!h)return;const n=h.firstChild;if(n&&n.nodeType===3){const t=n.nodeValue.replace(/^[\s\u2190-\u2BFF\u{1F000}-\u{1FFFF}\uFE0F\u200D+]+/u,'');if(t!==n.nodeValue)n.nodeValue=t;}}
 function openForm(html){const mb=document.getElementById('mbox');mb.classList.remove('m-wide');mb.innerHTML=html;document.getElementById('mbg').classList.add('show');tidyModalTitle();}
