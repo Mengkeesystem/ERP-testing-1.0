@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk189";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk190";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -4076,7 +4076,7 @@ function meiRowHTML(i){const zh=LANG==="zh",l=_mei.lines[i],b=_mei.blocks[l.bi];
   const sel=shown?`<select style="${(l.on&&!l.cid)||!l.cid?'border-color:#b42318;':''}" onchange="meiPick(${i},this.value)">${meiOpts(l)}</select>`:`<div class="mini">→ ${oEsc(l.sup)} · <b>${oEsc(l.sname)}</b> <a href="javascript:void(0)" onclick="meiSet(${i},'edit',true)">${zh?'改':'edit'}</a></div>`;
   const diff=l.chk?` <span class="pill p-r">${zh?`文件写 ${money(l.total)}，数量×单价＝${money(l.calc)}`:`file ${money(l.total)} ≠ ${money(l.calc)}`}</span>`:'';
   const np=l.noPrice?` <span class="pill p-a">${zh?'Excel 没单价':'no price'}</span>`:'';
-  const addUI=(!l.cid)?`<div class="fr" style="margin:6px 0 0;display:flex;gap:6px;"><select id="meiNs-${i}" style="flex:1;min-width:0;">${supplierList().map(v=>`<option value="${oEsc(v.name)}" ${v.name===meiDefSup(l.name)?'selected':''}>${oEsc(v.name)}</option>`).join('')}</select><button class="btn ghost sm" onclick="meiAddItem(${i})">${zh?'＋新增为品项':'+ Add item'}</button></div>`:'';
+  const addUI=(!l.cid)?`<div class="fr" style="margin:6px 0 0;display:flex;gap:6px;"><select id="meiNs-${i}" style="flex:1;min-width:0;">${supplierList().map(v=>`<option value="${oEsc(v.name)}" ${v.name===meiDefSup(l.name,_mei.blocks[l.bi].sheet)?'selected':''}>${oEsc(v.name)}</option>`).join('')}</select><button class="btn ghost sm" onclick="meiAddItem(${i})">${zh?'＋新增为品项':'+ Add item'}</button></div>`:'';
   return `<div class="odc ${l.on?'':'inv-off'}" id="mei-${i}"><div class="odc-h"><label class="inv-ck"><input type="checkbox" ${l.on?'checked':''} onchange="meiSet(${i},'on',this.checked)"><span class="odc-n">${oEsc(l.name)} ${meiBadge(l)}</span></label>
     <div class="mini" style="margin-left:auto;">${+(+l.qty).toFixed(3)} ${oEsc(l.uom)} × ${l.price==null?'—':money(l.price)} = <b>${money(l.calc)}</b></div></div>${diff}${np}<div class="fr" style="margin:6px 0 0;">${sel}</div>${addUI}</div>`;}
 function meiReview(){
@@ -4089,15 +4089,28 @@ function meiReview(){
     <div class="hint">${oEsc(v.file)} · ${zh?`写进「${oEsc(outletObj().name)}」的月末盘点。只写盘点记录，不会改库存数量，也不会动进货。`:''}</div>
     <div class="fg3"><div class="fr"><label>${zh?'盘点月份':'Month'}</label><input type="month" value="${v.month}" onchange="_mei.month=this.value;meiTotals()"></div>
       <div class="fr" style="grid-column:span 2;"><label>${zh?'单价':'Price'}</label><select onchange="_mei.pmode=this.value;meiTotals()">${bar}</select></div></div>
+    ${(()=>{const n=v.lines.filter(l=>!l.cid&&!v.blocks[l.bi].opex).length;return n?`<button class="btn ghost sm block" style="margin:8px 0 0;" onclick="meiAddAll()">${zh?`＋一次新增全部没认出的（${n} 项）`:`+ Add all unmatched (${n})`}</button>`:'';})()}
     <div class="odtot" style="position:static;margin:8px 0 4px;"><span>${zh?'将导入':'Import'} <b id="mei-n">0</b> ${zh?'项':'items'}</span><span id="mei-amt" class="mini" style="color:#ddd;"></span></div>
     <div class="mini" id="mei-note" style="margin:4px 0 8px;"></div>
     <div class="odl" style="max-height:42vh;">${groups}</div>
     <button class="btn block brand" style="margin-top:6px;" onclick="meiApply()">${zh?'确认写入月末盘点':'Save'}</button>`);
   meiTotals();
 }
-function meiDefSup(name){const s=supplierList().map(v=>v.name);const f=re=>s.find(x=>re.test(x));
+function meiDefSup(name,sheet){const s=supplierList().map(v=>v.name);const f=re=>s.find(x=>re.test(x));
+  if(/中央|center/i.test(sheet||'')&&f(/中央|TCY/i))return f(/中央|TCY/i);   // Excel 的「中央」那张表里的品项 → 中央厨房供应商
   if(/tissue|roll|paper|纸|gas|煤气|dishwash|bleach|handwash|cleaner/i.test(name))return f(/洗洁精|Detergent|Tissue/i)||s[0];
-  if(/bag|container|box|straw|chopstick|spoon|cloth|盒|袋|筷|吸管/i.test(name))return f(/包装|Packag/i)||s[0];return s[0];}
+  if(/包装|packag/i.test(sheet||'')&&f(/包装|Packag/i))return f(/包装|Packag/i);   // 包装清洁那张表里的其余品项 → 包装
+  if(/蔬菜|vege/i.test(sheet||'')&&f(/\(菜\)|SUNNY/i))return f(/\(菜\)|SUNNY/i);
+  if(/bag|container|box|straw|chopstick|spoon|cloth|string|盒|袋|筷|吸管|绳/i.test(name))return f(/包装|Packag/i)||s[0];return s[0];}
+async function meiAddAll(){   // 把所有没认出的（开销块除外）一次新增到各自的默认供应商
+  const zh=LANG==="zh";const todo=_mei.lines.map((l,i)=>[l,i]).filter(([l])=>!l.cid&&!_mei.blocks[l.bi].opex);if(!todo.length)return;
+  const plan=todo.map(([l,i])=>({l,i,sup:meiDefSup(l.name,_mei.blocks[l.bi].sheet)}));
+  if(!confirm((zh?`一次新增 ${plan.length} 个品项：\n`:'Add items:\n')+plan.slice(0,14).map(x=>`• ${x.l.name}  →  ${x.sup}`).join('\n')+(plan.length>14?'\n…':'')+(zh?'\n\n名字、单位、单价都照 Excel。继续？':'')))return;
+  const sc=(document.querySelector('.odl')||{}).scrollTop||0;
+  plan.forEach(x=>{const cat=ensureGridCat(x.sup);let c0=cat.find(y=>meiKey(y.name)===meiKey(x.l.name));
+    if(!c0){c0={cid:gridCid(),name:x.l.name,code:'',uom:x.l.uom||'',spec:'',price:x.l.price>0?x.l.price:0};cat.push(c0);auditLog("新增品项（导入盘点）",x.sup+" · "+x.l.name,"","");}
+    Object.assign(x.l,{sup:x.sup,cid:c0.cid,sname:c0.name,how:'manual',on:true});});
+  _mei.pool=meiPool();await save();meiReview();const o=document.querySelector('.odl');if(o)o.scrollTop=sc;}
 async function meiAddItem(i){   // 系统里没有这个品项：在选的供应商下面新增（名字用 Excel 里的名字，单位/单价照 Excel）
   const zh=LANG==="zh",l=_mei.lines[i],sel=document.getElementById('meiNs-'+i);const sup=sel&&sel.value;if(!sup)return;
   if(!confirm(zh?`在「${sup}」下面新增品项「${l.name}」？`:'Add item?'))return;
