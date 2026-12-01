@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk197";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk198";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -1554,32 +1554,7 @@ function seed(outletId){
            下方 COGS 与营业额会自动重算，其他逻辑完全不用改。 */
   const sales=[];
   const audit=[];
-  const staff=[
-    {id:1,name:"陈志强 Tan CK",role:"店长 Manager",basic:3200,allowance:300,ot:150,epf:416,socso:35.75,eis:14.30,levy:0,local:true,ic:"880512-14-5527",phone:"012-3456789",joined:"2021-03-01",annualLeave:16,usedLeave:6},
-    {id:2,name:"林美华 Lim MH",role:"收银 Cashier",basic:2200,allowance:150,ot:80,epf:286,socso:24.75,eis:9.90,levy:0,local:true,ic:"950820-10-6142",phone:"016-7788990",joined:"2023-06-15",annualLeave:12,usedLeave:3},
-    {id:3,name:"阿都拉 Abdullah",role:"厨师 Cook",basic:2500,allowance:200,ot:220,epf:325,socso:28.05,eis:11.22,levy:0,local:true,ic:"900101-08-5533",phone:"019-2345678",joined:"2022-01-10",annualLeave:14,usedLeave:8},
-    {id:4,name:"Aung Min",role:"帮厨 Helper",basic:1800,allowance:100,ot:180,epf:0,socso:23.65,eis:0,levy:154,local:false,ic:"PP-M8842156",phone:"011-3344556",joined:"2024-02-01",annualLeave:8,usedLeave:2},
-    {id:5,name:"Kyaw Zin",role:"洗碗 Steward",basic:1700,allowance:100,ot:160,epf:0,socso:22.55,eis:0,levy:154,local:false,ic:"PP-M7723041",phone:"011-5566778",joined:"2024-05-20",annualLeave:8,usedLeave:1},
-    {id:6,name:"黄丽婷 Wong LT",role:"服务员 Server",basic:2000,allowance:150,ot:120,epf:260,socso:22.55,eis:9.02,levy:0,local:true,ic:"990715-12-3388",phone:"017-8899001",joined:"2023-09-05",annualLeave:12,usedLeave:4},
-  ];
-  const attendance=[
-    {empId:1,date:"2026-08-27",in:"09:52",out:"22:08",hours:12.3},
-    {empId:2,date:"2026-08-27",in:"10:05",out:"18:30",hours:8.4},
-    {empId:3,date:"2026-08-27",in:"08:58",out:"21:45",hours:12.8},
-    {empId:1,date:"2026-08-26",in:"09:48",out:"22:15",hours:12.5},
-    {empId:2,date:"2026-08-26",in:"09:59",out:"18:20",hours:8.3},
-  ];
-  const schedule=[
-    {empId:1,date:"2026-08-28",shift:"早班 09:00-18:00"},
-    {empId:2,date:"2026-08-28",shift:"午班 12:00-21:00"},
-    {empId:3,date:"2026-08-28",shift:"全天 09:00-22:00"},
-    {empId:6,date:"2026-08-28",shift:"晚班 15:00-23:00"},
-  ];
-  const leaves=[
-    {id:1,empId:2,type:"年假 Annual",from:"2026-09-02",to:"2026-09-03",days:2,reason:"家庭事务",status:"待批准"},
-    {id:2,empId:3,type:"病假 Sick",from:"2026-08-20",to:"2026-08-20",days:1,reason:"发烧",status:"已批准"},
-    {id:3,empId:6,type:"年假 Annual",from:"2026-09-10",to:"2026-09-12",days:3,reason:"旅行",status:"待批准"},
-  ];
+  const staff=[],attendance=[],schedule=[],leaves=[];   // 不再带示范员工/打卡/排班/请假
   /* ===== 采购进货明细（按供应商）===== */
   const purchases=[];
   /* ===== 退货 / 补货（按供应商，含处理方式）===== */
@@ -2124,8 +2099,29 @@ function purgeTotalItems(b){   // 清掉种子带进来的「Daily Total Amount�
   if(b.gridCat&&typeof b.gridCat==='object')Object.keys(b.gridCat).forEach(k=>{const a=b.gridCat[k];if(!Array.isArray(a))return;const usedC=new Set(recs.filter(r=>r&&r.supplier===k).map(r=>r.cid));const keep=a.filter(c=>!(isTotalRowName(c&&c.name)&&!usedC.has(c.cid)));if(keep.length!==a.length){b.gridCat[k]=keep;ch=true;}});
   return ch;
 }
+/* 早期种子带的「示范」员工/打卡/排班/请假（陈志强、林美华…，2026-08 的假日期）：只清「和种子一模一样」的记录，
+   真实录的不动；示范员工只在没有任何别的记录指向他们时才删。运营健康里「请假待批」曾被示范请假撑出红点。 */
+const DEMO_PEOPLE={
+  staff:[[1,"陈志强 Tan CK","2021-03-01"],[2,"林美华 Lim MH","2023-06-15"],[3,"阿都拉 Abdullah","2022-01-10"],[4,"Aung Min","2024-02-01"],[5,"Kyaw Zin","2024-05-20"],[6,"黄丽婷 Wong LT","2023-09-05"]],
+  att:[[1,"2026-08-27","09:52","22:08"],[2,"2026-08-27","10:05","18:30"],[3,"2026-08-27","08:58","21:45"],[1,"2026-08-26","09:48","22:15"],[2,"2026-08-26","09:59","18:20"]],
+  sch:[[1,"2026-08-28","早班 09:00-18:00"],[2,"2026-08-28","午班 12:00-21:00"],[3,"2026-08-28","全天 09:00-22:00"],[6,"2026-08-28","晚班 15:00-23:00"]],
+  lv:[[1,2,"2026-09-02","2026-09-03","家庭事务"],[2,3,"2026-08-20","2026-08-20","发烧"],[3,6,"2026-09-10","2026-09-12","旅行"]]};
+function purgeDemoPeople(b){
+  if(!b)return false;let ch=false;const D=DEMO_PEOPLE;
+  const drop=(k,fn)=>{if(!Array.isArray(b[k]))return;const keep=b[k].filter(r=>!fn(r));if(keep.length!==b[k].length){b[k]=keep;ch=true;}};
+  drop('attendance',r=>D.att.some(x=>r&&r.empId===x[0]&&r.date===x[1]&&r.in===x[2]&&r.out===x[3]));
+  drop('schedule',r=>D.sch.some(x=>r&&r.empId===x[0]&&r.date===x[1]&&r.shift===x[2]));
+  drop('leaves',r=>D.lv.some(x=>r&&r.id===x[0]&&r.empId===x[1]&&r.from===x[2]&&r.to===x[3]&&r.reason===x[4]));
+  if(Array.isArray(b.staff)){
+    const used=new Set();['attendance','schedule','leaves','staffLoans'].forEach(k=>(b[k]||[]).forEach(r=>{if(r&&r.empId!=null)used.add(r.empId);}));
+    const keep=b.staff.filter(e=>!(e&&D.staff.some(x=>e.id===x[0]&&e.name===x[1]&&e.joined===x[2])&&!used.has(e.id)));
+    if(keep.length!==b.staff.length){b.staff=keep;ch=true;}
+  }
+  return ch;
+}
 function purgeDemoOpex(b){
   if(!b)return false;let ch=false;
+  if(purgeDemoPeople(b))ch=true;
   if(_isDemoOpex(b.opex)){Object.keys(b.opex).forEach(k=>b.opex[k]=0);ch=true;}
   if(b.opexByMonth)Object.keys(b.opexByMonth).forEach(m=>{if(_isDemoOpex(b.opexByMonth[m])){delete b.opexByMonth[m];ch=true;}});
   return ch;
