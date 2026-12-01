@@ -1527,7 +1527,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk207";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk208";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -1897,9 +1897,10 @@ function applyPosDishes1(data){
     if(p&&L.some(x=>x.pcode===p))return;
     if(!p&&L.some(x=>x.src==='pos'&&x.en===en))return;
     const old=(p&&POS_DISH_REUSE.includes(p))?L.find(x=>!x.pcode&&String(x.code)===p):null;
-    if(old){old.pcode=p;old.price=price;nRe++;return;}
-    nid++;L.push({id:nid,code:p||'',pcode:p,cn,en,price,ing:[],src:'pos'});nNew++;});
-  data._posDish1=1;
+    const pr=Math.round(price*1.06*100)/100;   /* POS Item 报表金额不含 SST；系统的菜价当「含 SST」处理（算营业额时会 ÷1.06），所以存 ×1.06（业主 2026-12-02 确认） */
+    if(old){old.pcode=p;old.price=pr;nRe++;return;}
+    nid++;L.push({id:nid,code:p||'',pcode:p,cn,en,price:pr,ing:[],src:'pos'});nNew++;});
+  data._posDish1=1;data._posTax1=1;
   try{(data.audit=data.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'新增 POS 菜品（业主指定）',detail:'新增 '+nNew+' 道、沿用旧菜 '+nRe+' 道（价格＝11 月平均售价）',old:'',new:''});}catch(e){}
   return true;
 }
@@ -1985,6 +1986,15 @@ function dishMergeRun(oid,flag,nk,label){
   try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'菜品库清理（业主指定）',detail:label+'：删除假菜「合计 TOTAL」'+nTotal+' 条；合并重复菜 '+nMerged+' 条；现有 '+b.dishCosts.length+' 道',old:'',new:''});}catch(e){}
   return true;
 }
+/* 已经在 mk203 加过 POS 菜的店：把 POS 菜价（报表金额，不含 SST）改存成「含 SST」价（×1.06），只做一次 */
+function posPriceTaxOnce(data){
+  if(!data||data._posTax1===1||!Array.isArray(data.dishCosts))return false;
+  if(!data._posDish1)return false;
+  data.dishCosts.forEach(dc=>{if(dc.pcode&&+dc.price>0)dc.price=Math.round(dc.price*1.06*100)/100;});
+  data._posTax1=1;
+  try{(data.audit=data.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'POS 菜价改成含 SST（业主确认 Item 报表不含 SST）',detail:'带 POS 编号的菜价 ×1.06；营业额算净额时仍 ÷1.06，等于 POS 报表金额',old:'',new:''});}catch(e){}
+  return true;
+}
 /* ===== 业主指定的新增供应商/品项（2026-12-02，只加到 OKR 店 b1，只做一次）=====
    业主：月末盘点选不到这些，要加进「进货单」(gridCat) 和「库存」(items)。名字用业主给的；aliases＝业主 Excel 里的原名，
    记进 meiAlias，导入月末盘点时直接对上。做完设 data._catAdd1=1，之后不会再自动加（业主删掉的不会回来）。 */
@@ -2051,6 +2061,7 @@ function ensureCatalogSeed(data,oid){
     });
   });
   if(oid==='b1'&&applyPosDishes1(data))ch=true;
+  if(oid==='b1'&&posPriceTaxOnce(data))ch=true;
   if(oid==='b1'&&dishSortAll(data.dishCosts))ch=true;   /* 菜品按业主指定的顺序排好 */
   if(CATALOG_ADD1.outlets.includes(oid)&&data._catAdd1!==1&&typeof meiKey==='function'){applyCatalogAdd1(data,oid,catn,()=>++vmax,()=>++imax);ch=true;}
   return ch;
@@ -4153,7 +4164,7 @@ function posSet(i,f,val){const l=_pos.lines[i];l[f]=val;if(f==='dishId'){l.on=!!
   const row=document.getElementById('pr-'+i);if(row){row.classList.toggle('inv-off',!l.on);const ck=row.querySelector('input[type=checkbox]');if(ck)ck.checked=l.on;}posTotals();}
 function posTotals(){const on=_pos.lines.filter(l=>l.on&&l.dishId);const n=document.getElementById('pos-n'),q=document.getElementById('pos-q'),a=document.getElementById('pos-amt');
   if(n)n.textContent=on.length;if(q)q.textContent=num(on.reduce((s,l)=>s+l.qty,0));
-  if(a&&_pos.cols.amt>=0){const f=on.reduce((s,l)=>s+l.amt,0);const dishes=d().dishCosts||[];const e=on.reduce((s,l)=>{const dc=dishes.find(x=>x.id===l.dishId);return s+(dc?(+dc.price||0)*l.qty:0);},0);a.textContent=(LANG==="zh"?'报表金额 ':'File ')+money(f)+(e?' · ERP '+money(e):'');}}
+  if(a&&_pos.cols.amt>=0){const f=on.reduce((s,l)=>s+l.amt,0);const dishes=d().dishCosts||[];const e=on.reduce((s,l)=>{const dc=dishes.find(x=>x.id===l.dishId);return s+(dc?(+dc.price||0)*l.qty/1.06:0);},0);a.textContent=(LANG==="zh"?'报表金额 ':'File ')+money(f)+(e?(LANG==="zh"?' · 系统算出（不含 SST）':' · ERP ')+money(e):'');}}
 async function posApply(){
   const zh=LANG==="zh",v=_pos;const on=v.lines.filter(l=>l.on&&l.dishId);
   if(!on.length)return alert(zh?'没有可导入的菜品（要勾选并选好菜品）':'Nothing to import');
