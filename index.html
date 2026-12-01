@@ -1529,7 +1529,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk218";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk219";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2993,7 +2993,7 @@ function costCfg(m){
     legacy:!!(fo||fc||fp!=null)&&!((+bm.open>0)||(+bm.close>0)||bm.pur!=null), purOverride:pur};
 }
 // 食材成本率目标（每间店各自设；业主 2026-11-25：OKR 34%、PAPA 32%、PJ 37%，其余分店取中间值 34%）
-const FOOD_TARGET_DEFAULT={b1:34,b2:32,b3:37};
+const FOOD_TARGET_DEFAULT={b1:32,b2:32,b3:37};   /* 业主 2026-12-02 改：OKR 32%、PAPA 32%、PJ 37%（店里自己按「修改」设过的以设的为准） */
 function foodTarget(){const v=+(d().foodTarget);if(v>=10&&v<=70)return v;const o=FOOD_TARGET_DEFAULT[curOutlet];return o!=null?o:34;}
 function canEditTarget(){const R=['owner','hrmgr','area'];return R.includes(curRole)&&(!curUser||R.includes(curUser.role))&&!isAgg();}
 function foodStatus(pct,t){if(!(pct>0))return 'none';return pct<=t?'ok':pct<=t+2?'warn':'bad';}
