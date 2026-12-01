@@ -1527,7 +1527,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk211";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk212";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -1960,7 +1960,7 @@ function dishNameKey2(dc){return dishNameKey(dc).replace(/大葱煎蛋/g,'大葱
 function dishMerge2Once(oid){return dishMergeRun(oid,'_dishMerge2',dishNameKey2,'第二轮：写法不同的同一道菜');}
 function dishMergeOnce(oid){return dishMergeRun(oid,'_dishMerge1',dishNameKey,'删除假菜、合并重复菜');}
 function dishMergeRun(oid,flag,nk,label){
-  if(oid!=='b1')return false;const b=DB[oid];if(!b||b[flag]===1||!Array.isArray(b.dishCosts)||!b._posDish1)return false;
+  if(!oid||oid==='ck'||oid==='all')return false;const b=DB[oid];if(!b||b[flag]===1||!Array.isArray(b.dishCosts)||!b._posDish1)return false;
   if(b._fin&&!(FIN_LOADED.has(oid)&&finWriter(oid)))return false;   /* 只有能存财务资料的账号才跑，免得菜合并了、销量引用没存上 */
   const L=b.dishCosts;
   const redir={};const redirect=(from,to)=>{redir[from]=to;
@@ -1984,6 +1984,18 @@ function dishMergeRun(oid,flag,nk,label){
   b._dishMergeBak=(b._dishMergeBak||[]).concat(L.filter(dc=>rm.has(dc.id)).map(dc=>({id:dc.id,code:dc.code,cn:dc.cn,en:dc.en,price:dc.price,ing:dc.ing||[],to:redir[dc.id]||0})));   /* 备份：被合并/删掉的菜原样留着，万一合错了能找回 */
   b.dishCosts=L.filter(dc=>!rm.has(dc.id));b[flag]=1;
   try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'菜品库清理（业主指定）',detail:label+'：删除假菜「合计 TOTAL」'+nTotal+' 条；合并重复菜 '+nMerged+' 条；现有 '+b.dishCosts.length+' 道',old:'',new:''});}catch(e){}
+  return true;
+}
+/* ===== PAPA 店 11 月报表里多出来的菜（OKR 没有）：mk212，所有分店通用，价格＝PAPA 11 月平均售价（不含 SST）×1.06 ===== */
+const POS_DISHES2=[['A030C','咖喱老虎虾','Curry Tiger Prawn',70],['A030K','金香大头虾','Kam Heong Prawn',60],['A075S','豆腐蒸肉碎 (小)','Beancurd w Minced Pork (S)',15.33],['A071S','乃白 (小)','Nai Bak (S)',12],['701B','乃白 (大)','Nai Bak (B)',15],['A077L','四季豆 (大)','French Beans (L)',20],['A077S','四季豆 (小)','French Beans (S)',15],['SB01','招牌蒸石斑鱼头','Signature Steam Grouper Fish Head',29],['Y04','矿泉水','Mineral Water',2],['A067','老黄瓜炖瘦肉','Chinese Melon Soup',8],['A068','西洋菜汤炖瘦肉','Watercress Soup',8],['','姜鸭 (中)','Ginger Duck(M)',35],['','姜鸭 (小)','Ginger Duck(S)',25],['','蒸五花肉','Steamed Pork Belly with T',35]];
+function applyPosDishes2(data){
+  if(!data||data._posDish2===1||!data._posDish1)return false;data.dishCosts=Array.isArray(data.dishCosts)?data.dishCosts:[];const L=data.dishCosts;
+  let nid=Math.max(0,...L.map(x=>+x.id||0)),n=0;
+  POS_DISHES2.forEach(([p,cn,en,price])=>{
+    if(p&&L.some(x=>x.pcode===p))return;if(!p&&L.some(x=>x.src==='pos'&&x.en===en))return;
+    nid++;L.push({id:nid,code:p||'',pcode:p,cn,en,price:Math.round(price*1.06*100)/100,ing:[],src:'pos'});n++;});
+  data._posDish2=1;
+  try{(data.audit=data.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'新增 POS 菜品（PAPA 报表里的）',detail:'新增 '+n+' 道',old:'',new:''});}catch(e){}
   return true;
 }
 /* 已经在 mk203 加过 POS 菜的店：把 POS 菜价（报表金额，不含 SST）改存成「含 SST」价（×1.06），只做一次 */
@@ -2060,9 +2072,7 @@ function ensureCatalogSeed(data,oid){
       if(!data.items.some(i=>i.name===nm)){const md=meta[nm]||{};data.items.push({id:++imax,name:nm,unit:md.uom||'unit',buyUnit:md.uom||'unit',conv:1,qty:0,cost:0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:md.code||''});ch=true;}
     });
   });
-  if(oid==='b1'&&applyPosDishes1(data))ch=true;
-  if(oid==='b1'&&posPriceTaxOnce(data))ch=true;
-  if(oid==='b1'&&dishSortAll(data.dishCosts))ch=true;   /* 菜品按业主指定的顺序排好 */
+  if(oid!=='ck'){if(applyPosDishes1(data))ch=true;if(posPriceTaxOnce(data))ch=true;if(applyPosDishes2(data))ch=true;if(dishSortAll(data.dishCosts))ch=true;}   /* 新 POS 菜单各分店通用（编号一样）；mk212 起不只 OKR 店 */   /* 菜品按业主指定的顺序排好 */
   if(CATALOG_ADD1.outlets.includes(oid)&&data._catAdd1!==1&&typeof meiKey==='function'){applyCatalogAdd1(data,oid,catn,()=>++vmax,()=>++imax);ch=true;}
   return ch;
 }
