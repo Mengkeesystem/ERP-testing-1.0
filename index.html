@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk194";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk195";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -3358,6 +3358,7 @@ function pgDash(){
       <button class="${dashRange==='month'?'active':''}" onclick="setDashRange('month')">${LANG==="zh"?"月":"Month"}</button>
     </div>
   </div>
+  <div class="seg mtabs" style="margin:6px 0 12px;">${availMonths().map(mm=>`<button class="${mm===costMonth?'active':''}" onclick="setCostMonth('${mm}')">${monthLabel2(mm)}${monthLocked(mm)?' 🔒':''}</button>`).join('')}</div>
   <div class="grid g4">
     <div class="kpi"><div class="k">${LANG==="zh"?"净营业额 (剥离SST)":"Net Sales"}</div><div class="v sm pos">${money(f.net)}</div><div class="s mini">${LANG==="zh"?"含税":"Incl."} ${money(f.gross)}</div><div class="mini" style="margin-top:3px;opacity:.8;">${(()=>{const s=revenueSrc();return LANG==="zh"?(s==='pos'?`来自 POS 导入的${monthLabel2(costMonth)}销量`:s==='manual'?`${monthLabel2(costMonth)}手填的净营业额（导入 POS 销量后会改用 POS）`:`${monthLabel2(costMonth)}还没有营业额（导入 POS 销量，或在下面「食材成本」里手填净营业额）`):'';})()}</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"毛利润":"Gross Profit"}</div><div class="v sm">${money(f.grossProfit)}</div><div class="s mini">${LANG==="zh"?"成本率":"Food%"} ${f.foodPct.toFixed(1)}%</div></div>
@@ -3843,7 +3844,7 @@ function setDcSearch(v){dcSearch=(v||'').trim();render();}
 let costMonth = TODAY.slice(0,7);
 function setCostMonth(m){costMonth=m;render();window.scrollTo(0,0);}
 function monthLabel2(m){if(!m)return '';const[y,mm]=m.split('-');return LANG==="zh"?(y+"年"+(+mm)+"月"):m;}
-function availMonths(){const s=new Set([costMonth,TODAY.slice(0,7)]);(d().purchases||[]).forEach(r=>{if(r.date)s.add(r.date.slice(0,7));});Object.keys(d().monthlySales||{}).forEach(m=>s.add(m));Object.keys(d().monthClose||{}).forEach(m=>s.add(m));Object.keys(d().opexByMonth||{}).forEach(m=>s.add(m));return [...s].filter(Boolean).sort().reverse();}
+function availMonths(){const s=new Set([costMonth,TODAY.slice(0,7)]);(d().purchases||[]).forEach(r=>{if(r.date)s.add(r.date.slice(0,7));});Object.keys(d().monthlySales||{}).forEach(m=>s.add(m));Object.keys(d().monthClose||{}).forEach(m=>s.add(m));Object.keys(d().opexByMonth||{}).forEach(m=>s.add(m));(d().monthEnd||[]).forEach(r=>{if(r.date)s.add(r.date.slice(0,7));});return [...s].filter(Boolean).sort().reverse();}
 function monthLocked(m){const mc=(d().monthClose||{})[m];return !!(mc&&mc.locked);}
 function monthAvgPrice(month,item){ // 原料当月加权平均进价（锁定后取归档值）
   const mc=(d().monthClose||{})[month];
