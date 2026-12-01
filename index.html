@@ -1527,7 +1527,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk214";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk215";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -4938,6 +4938,10 @@ function pgSales(){
         <div class="mini">${r.en?oEsc(r.en)+' · ':''}${money(r.price)} × <b>${num(r.q)}</b> ${zh?'份':''}</div>
         <div style="margin-top:4px;"><span class="pill ${cls}">${cp==null?(zh?'未设成本':'No cost'):(zh?'成本率 ':'Food% ')+cp.toFixed(0)+'%'}</span></div></div>
       <div class="inv-qty"><div class="inv-q">${money(r.rev)}</div><div class="mini">${zh?'不含税':'ex-SST'} ${money(r.rev/1.06)}</div>${r.hasCost?`<div class="inv-v ${(r.rev/1.06-r.cogs)<0?'neg':'pos'}">${zh?'毛利':'GP'} ${money(r.rev/1.06-r.cogs)}</div>`:''}</div></div>`;};
+  /* 按类别金额横条（老板一眼看出钱主要从哪里来）：按营业额大到小 */
+  const byG={};rows.forEach(r=>{const o=byG[r.g]=byG[r.g]||{q:0,rev:0};o.q+=r.q;o.rev+=r.rev;});
+  const gKeys=Object.keys(byG).map(Number).sort((a1,b1)=>byG[b1].rev-byG[a1].rev);const gMax=Math.max(1,...gKeys.map(k=>byG[k].rev));
+  const gHTML=gKeys.length?`<div class="card" style="padding:14px;margin:10px 0;"><div style="font-weight:800;margin-bottom:8px;">${zh?'按类别':'By category'}</div>${gKeys.map(k=>`<div class="cc-row stk" style="grid-template-columns:96px minmax(40px,1fr) 110px;margin-bottom:6px;"><span class="cc-l">${DISH_GROUPS[k]}</span><span class="cc-bar"><i style="width:${(byG[k].rev/gMax*100).toFixed(1)}%;background:var(--gold,#b8903d)"></i></span><b class="cc-v">${money(byG[k].rev/1.06)}</b></div>`).join('')}<div class="mini">${zh?'金额＝不含 SST 营业额':'ex-SST'}</div></div>`:'';
   /* 最好卖 / 最差各 5 样（按份数）。最差只从「这个月有卖出」的菜里挑 */
   const pool=rows.filter(r=>r.g<10);   /* 排行只比「菜」，饮料和白饭不参加（白饭、茶水份数太多会占满榜） */
   const byQty=pool.slice().sort((p1,p2)=>p2.q-p1.q||p2.rev-p1.rev);const top5=byQty.slice(0,5);
@@ -4956,7 +4960,7 @@ function pgSales(){
   <div class="grid g3 sup-sum"><div class="kpi"><div class="k">${zh?"净营业额（不含 SST）":"Net sales"}</div><div class="v sm">${money(net)}</div><div class="mini">${zh?'含税 ':'gross '}${money(totRev)} · ${num(totQty)} ${zh?'份':'pcs'}</div></div>
     <div class="kpi"><div class="k">${zh?"理论食材成本":"Theoretical COGS"}</div><div class="v sm">${money(cCogs)}</div><div class="mini">${zh?`已设成本的菜占营业额 ${cover.toFixed(0)}%`:''}</div></div>
     <div class="kpi"><div class="k">${zh?"理论成本率":"Theo. Food%"}</div><div class="v sm ${pct>40?'neg':'pos'}">${cRev>0?pct.toFixed(1)+'%':'—'}</div><div class="mini">${zh?'毛利 ':'GP '}${money(cRev/1.06-cCogs)}</div></div></div>
-  ${rows.length?`<div class="dv-tools"><input class="dv-search" type="search" placeholder="${zh?'搜索菜品…':'Search dishes…'}" oninput="dvFilter(this.value)" autocomplete="off">
+  ${rows.length?`${gHTML}<div class="dv-tools"><input class="dv-search" type="search" placeholder="${zh?'搜索菜品…':'Search dishes…'}" oninput="dvFilter(this.value)" autocomplete="off">
     <div class="seg"><button class="${salesSort==='rev'?'active':''}" onclick="salesSortSet('rev')">${zh?'营业额':'Revenue'}</button><button class="${salesSort==='qty'?'active':''}" onclick="salesSortSet('qty')">${zh?'销量':'Qty'}</button><button class="${salesSort==='gp'?'active':''}" onclick="salesSortSet('gp')">${zh?'毛利':'GP'}</button></div></div>
     ${rankHTML}
     <div style="display:flex;justify-content:flex-end;gap:8px;margin:2px 0;"><button class="btn ghost sm" onclick="document.querySelectorAll('.sal-g').forEach(e=>e.open=true)">${zh?'全部展开':'Expand all'}</button><button class="btn ghost sm" onclick="document.querySelectorAll('.sal-g').forEach(e=>e.open=false)">${zh?'全部折叠':'Collapse all'}</button></div>
