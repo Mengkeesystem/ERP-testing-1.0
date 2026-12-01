@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk203";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk204";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -1902,6 +1902,53 @@ function applyPosDishes1(data){
   try{(data.audit=data.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'新增 POS 菜品（业主指定）',detail:'新增 '+nNew+' 道、沿用旧菜 '+nRe+' 道（价格＝11 月平均售价）',old:'',new:''});}catch(e){}
   return true;
 }
+/* ===== 菜品顺序（业主 2026-12-02）：鱼 → 啦啦 → Sotong → 虾 → 猪肉 → 鸡肉 → 青菜 → 鸡蛋和豆腐 → 单座饭(Z01–C01) → 汤和其他 → 饮料 → 白饭 =====
+   先看新 POS 编号 pcode（A001–A005 鱼头、A006–A013 红衫鱼、A018/A019 啦啦、A021–A025 苏东…），没有编号的旧菜再按中英文关键字猜。 */
+const DISH_GROUPS=['鱼','啦啦','Sotong 苏东','虾','猪肉','鸡肉','青菜','鸡蛋和豆腐','单座饭','汤和其他','饮料','白饭'];
+function dishGroup(dc){
+  const p=String(dc.pcode||'').toUpperCase();
+  if(p){
+    if(/^(A00\d|A01[0-3]|A017|A08[23]|M\d|SB\d|C00[13])/.test(p))return 0;
+    if(/^A01[89]/.test(p))return 1;
+    if(/^(A02[1-5]|A081)/.test(p))return 2;
+    if(/^(A02[6-9]|A030)/.test(p))return 3;
+    if(/^(A03[1-8]|A074)/.test(p))return 4;
+    if(/^A0(39|4[0-3])/.test(p))return 5;
+    if(/^(A057|A058|A059|A06[0-6]|A069|A076[BS])$/.test(p))return 7;
+    if(/^(A04[4-9]|A05[0-6]|A057|A058|A059|A070|A079|A080|C002)/.test(p))return 6;
+    if(/^(Z\d+|C01)$/.test(p))return 8;
+    if(/^A06[78]/.test(p))return 9;
+    if(/^X00[12]$/.test(p))return 11;
+    if(/^(B\d|Y\d|BR)/.test(p))return 10;
+    return 9;
+  }
+  /* 没有新 POS 编号的旧菜：先看旧编号（B＝饮料、Z/C0＝单座饭），再看中文名（取最前面出现的主料；以「蛋/豆腐」结尾的是蛋豆腐类），中文认不出才看英文 */
+  const oc=String(dc.code||'').toUpperCase();
+  if(/^B\d/.test(oc))return 10;if(/^(Z\d|C0\d)/.test(oc))return 8;
+  const cn=String(dc.cn||'').replace(/[\s（(].*$/,'')||String(dc.cn||'');const full=String(dc.cn||'');
+  if(/huang mao|lao hu/i.test(full))return 10;if(/kotak/i.test(full))return 11;
+  if(/^(白饭|打包白饭|盒|饭盒)/.test(cn))return 11;
+  if(/(茶|凉水|可乐|竹蔗|洋参|爱玉|菊普|菊花|汽水|啤酒|黄毛|老虎)/.test(cn)&&!/(鱼|虾|鸡|猪)/.test(cn))return 10;
+  if(/饭$/.test(cn))return 8;
+  if(/汤|炖/.test(full))return 9;
+  if(/(蛋|豆腐)$/.test(cn))return 7;
+  const full2=full.replace(/虾米|虾皮|冬菜|鸡蛋/g,m=>m==='鸡蛋'?'蛋':'');   /* 虾米、冬菜是调料/配菜，鸡蛋归蛋类，别当成主料 */
+  if(/三鲜/.test(full))return 0;if(/花腩/.test(full))return 4;
+  const P=[[1,/啦啦/],[2,/苏东|墨鱼|鱿鱼/],[0,/鱼|金凤|红衫|石斑|龙虎斑|马友/],[3,/虾/],[4,/猪|排骨|肉|五花|网油/],[5,/鸡|鸭/],[6,/菜|田七|油麦|番薯叶|大王苗|芽|豆角|苦瓜|秋葵|茄|臭豆|瓜|天王|帝王苗|乃白|蕹|翁|番薯|青龙/],[7,/蛋|豆腐/]];
+  let best=-1,bi=1e9;P.forEach(([g,re])=>{if(best<0&&re.test(full2))best=g;});
+  if(best>=0)return best;
+  const en=String(dc.en||'').toLowerCase();
+  const E=[[1,/lala|clam/],[2,/squid|sotong/],[0,/fish|cph|tilapia|catfish|ma yau|grouper/],[3,/prawn|shrimp/],[4,/pork|rib|trotter/],[5,/chicken|duck|wing/],[6,/vegetable|kang kung|bean sprout|potato|petai|cabbage|brinjal|gourd/],[7,/egg|omelette|tofu|beancurd/]];
+  E.forEach(([g,re])=>{if(best<0&&re.test(en))best=g;});
+  return best>=0?best:9;
+}
+function dishNatKey(dc){return String(dc.pcode||dc.code||'').toUpperCase().replace(/\d+/g,m=>m.padStart(4,'0'));}
+function dishSortAll(list){   /* 就地稳定排序，返回顺序有没有变；编号(id)不变 */
+  if(!Array.isArray(list))return false;const before=list.map(x=>x.id).join(',');
+  const arr=list.map((dc,i)=>({dc,i,g:dishGroup(dc),k:dishNatKey(dc)}));
+  arr.sort((a,b)=>a.g-b.g||(a.k<b.k?-1:a.k>b.k?1:0)||a.i-b.i);
+  arr.forEach((o,i)=>{list[i]=o.dc;});return list.map(x=>x.id).join(',')!==before;
+}
 /* ===== 业主指定的新增供应商/品项（2026-12-02，只加到 OKR 店 b1，只做一次）=====
    业主：月末盘点选不到这些，要加进「进货单」(gridCat) 和「库存」(items)。名字用业主给的；aliases＝业主 Excel 里的原名，
    记进 meiAlias，导入月末盘点时直接对上。做完设 data._catAdd1=1，之后不会再自动加（业主删掉的不会回来）。 */
@@ -1968,6 +2015,7 @@ function ensureCatalogSeed(data,oid){
     });
   });
   if(oid==='b1'&&applyPosDishes1(data))ch=true;
+  if(oid==='b1'&&dishSortAll(data.dishCosts))ch=true;   /* 菜品按业主指定的顺序排好 */
   if(CATALOG_ADD1.outlets.includes(oid)&&data._catAdd1!==1&&typeof meiKey==='function'){applyCatalogAdd1(data,oid,catn,()=>++vmax,()=>++imax);ch=true;}
   return ch;
 }
@@ -4334,7 +4382,7 @@ async function meiApply(){
   render();
 }
 
-let bomSort='cp',bomFilter='all';
+let bomSort='menu',bomFilter='all';
 function bomSortSet(v){bomSort=v;render();}function bomFilterSet(v){bomFilter=v;render();}
 function pgBom(){
   const x=d();const zh=LANG==="zh";const w=canW('proc');
@@ -4369,8 +4417,8 @@ function pgBom(){
   const nHigh=info.filter(o=>o.set&&o.cp>35).length,nOk=info.filter(o=>o.set&&o.cp>=28&&o.cp<=35).length,nUnset=info.filter(o=>!o.set).length;
   const avg=info.filter(o=>o.set).reduce((a,o,_,arr)=>a+o.cp/arr.length,0);
   let shown=info.filter(o=>(!q||((o.dc.code||'')+(o.dc.cn||'')+(o.dc.en||'')).toLowerCase().includes(q))&&(bomFilter==='all'||(bomFilter==='high'&&o.set&&o.cp>35)||(bomFilter==='ok'&&o.set&&o.cp>=28&&o.cp<=35)||(bomFilter==='unset'&&!o.set)));
-  shown.sort((a2,b2)=>bomSort==='name'?(a2.dc.cn||'').localeCompare(b2.dc.cn||''):bomSort==='gp'?b2.gp-a2.gp:(b2.cp-a2.cp));
-  const cards=shown.map(({dc,tot,gp,cp,set})=>`<div class="dv-row inv-card ${set&&cp>35?'low':''}" style="cursor:pointer;" onclick="setDcSel(${dc.id})" data-name="${oEsc(((dc.code||'')+' '+(dc.cn||'')+' '+(dc.en||'')).toLowerCase())}">
+  if(bomSort!=='menu')shown.sort((a2,b2)=>bomSort==='name'?(a2.dc.cn||'').localeCompare(b2.dc.cn||''):bomSort==='gp'?b2.gp-a2.gp:(b2.cp-a2.cp));
+  let _lastDg=-1;const cards=shown.map(({dc,tot,gp,cp,set})=>(bomSort==='menu'&&dishGroup(dc)!==_lastDg?(_lastDg=dishGroup(dc),`<div class="grn-day" style="grid-column:1/-1;"><span>${DISH_GROUPS[_lastDg]}</span></div>`):'')+`<div class="dv-row inv-card ${set&&cp>35?'low':''}" style="cursor:pointer;" onclick="setDcSel(${dc.id})" data-name="${oEsc(((dc.code||'')+' '+(dc.cn||'')+' '+(dc.en||'')).toLowerCase())}">
       <div style="min-width:0;"><div class="dv-name">${oEsc(dc.cn||dc.code)}</div><div class="mini">${oEsc(dc.en||'')}${dc.code?' · '+oEsc(dc.code):''}${(dc.ing||[]).length?` · ${(dc.ing||[]).length}${zh?"料":""}`:''}</div>
         <div style="margin-top:4px;">${set?`<span class="pill ${cp>35?'p-r':cp>=28?'p-g':'p-b'}">${zh?'成本率':'Food%'} ${cp.toFixed(0)}%</span>`:`<span class="pill p-n">${zh?'未设成本':'No cost'}</span>`}</div></div>
       <div class="inv-qty"><div class="inv-q">${money(dc.price)}</div><div class="mini">${zh?'成本':'Cost'} ${money(tot)}</div><div class="inv-v ${gp>=0?'pos':'neg'}">${zh?'毛利':'GP'} ${money(gp)}</div>
@@ -4379,7 +4427,7 @@ function pgBom(){
   <div class="fb"><h2 class="h" style="margin:0;">${zh?"配方成本":"Recipe Cost"}</h2>${w?`<div style="display:flex;gap:8px;align-items:center;"><button class="btn brand sm" onclick="formDish()">+ ${zh?"菜品":"Dish"}</button>${actm([{l:zh?"导入菜品表":"Import dishes",on:"importDishForm()"}])}</div>`:''}</div>
   <div class="grid g3 sup-sum"><div class="kpi"><div class="k">${zh?"菜品数":"Dishes"}</div><div class="v sm">${list.length}</div></div><div class="kpi"><div class="k">${zh?"平均成本率":"Avg Food%"}</div><div class="v sm" style="color:${dcCostPctColor(avg)}">${avg.toFixed(1)}%</div></div><div class="kpi"><div class="k">${zh?"成本率偏高":"High"}</div><div class="v sm ${nHigh?'neg':'pos'}">${nHigh}</div></div></div>
   <div class="dv-tools"><input class="dv-search" type="search" placeholder="${zh?'搜索菜名/编号…':'Search…'}" value="${oEsc(dcSearch)}" onchange="setDcSearch(this.value)" autocomplete="off">
-    <div class="seg"><button class="${bomSort==='cp'?'active':''}" onclick="bomSortSet('cp')">${zh?'成本率高':'Food%'}</button><button class="${bomSort==='gp'?'active':''}" onclick="bomSortSet('gp')">${zh?'毛利':'GP'}</button><button class="${bomSort==='name'?'active':''}" onclick="bomSortSet('name')">${zh?'名称':'Name'}</button></div></div>
+    <div class="seg"><button class="${bomSort==='menu'?'active':''}" onclick="bomSortSet('menu')">${zh?'菜单顺序':'Menu'}</button><button class="${bomSort==='cp'?'active':''}" onclick="bomSortSet('cp')">${zh?'成本率高':'Food%'}</button><button class="${bomSort==='gp'?'active':''}" onclick="bomSortSet('gp')">${zh?'毛利':'GP'}</button><button class="${bomSort==='name'?'active':''}" onclick="bomSortSet('name')">${zh?'名称':'Name'}</button></div></div>
   <div class="seg mtabs nox" style="margin-bottom:10px;"><button class="${bomFilter==='all'?'active':''}" onclick="bomFilterSet('all')">${zh?'全部':'All'} ${list.length}</button><button class="${bomFilter==='high'?'active':''}" onclick="bomFilterSet('high')">${zh?'偏高':'High'} ${nHigh}</button><button class="${bomFilter==='ok'?'active':''}" onclick="bomFilterSet('ok')">${zh?'达标':'OK'} ${nOk}</button><button class="${bomFilter==='unset'?'active':''}" onclick="bomFilterSet('unset')">${zh?'未设成本':'No cost'} ${nUnset}</button></div>
   <details class="hintd"><summary>${zh?'说明':'Notes'}</summary><div>${zh?"设定每道菜的成本。可只填一个成本价，或列出食材让系统自动算(BOM)——看每道菜赚多少、成本率健不健康（蓝=偏低，绿=28-35% 达标，红=偏高）。":"Set each dish's cost to see margin."}</div></details>
   <div id="dvList" class="inv-grid">${cards}</div>
@@ -4405,7 +4453,7 @@ async function saveDish(id){const g=x=>document.getElementById(x);
   const rec={code:g('dc_code').value.trim(),cn:g('dc_cn').value.trim(),en:g('dc_en').value.trim(),price:+g('dc_price').value||0};
   if(!d().dishCosts)d().dishCosts=[];
   if(id!=null){const dc=d().dishCosts.find(x=>x.id===id);if(dc){Object.assign(dc,rec);auditLog("编辑菜品成本",dc.cn||dc.code,"","");}}
-  else{rec.id=Math.max(0,...d().dishCosts.map(x=>x.id||0))+1;rec.ing=[];d().dishCosts.push(rec);auditLog("新增菜品成本",rec.cn||rec.code,"","");}
+  else{rec.id=Math.max(0,...d().dishCosts.map(x=>x.id||0))+1;rec.ing=[];d().dishCosts.push(rec);dishSortAll(d().dishCosts);auditLog("新增菜品成本",rec.cn||rec.code,"","");}
   await save();closeM();render();}
 async function delDish(id){if(!confirm(LANG==="zh"?"删除此菜品？":"Delete dish?"))return;const dc=(d().dishCosts||[]).find(x=>x.id===id)||{};d().dishCosts=d().dishCosts.filter(x=>x.id!==id);auditLog("删除菜品成本",dc.cn||dc.code||"","","");await save();render();}
 function formDcIng(dishId,idx){
