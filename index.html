@@ -2500,7 +2500,7 @@ function buildAggregate(){
   // 把所有分店合并成一个只读的汇总视图
   const ids=branchIds();
   const agg={items:[],recipes:[],subRecipes:[],moves:[],vendors:[],payables:[],stocktakes:[],staff:[],sales:[],
-    purchases:[],grn:[],transfers:[],staffLoans:[],wasteLog:[],offers:[],monthEnd:[],
+    purchases:[],grn:[],transfers:[],staffLoans:[],wasteLog:[],offers:[],staffMeals:[],monthEnd:[],
     opex:{rent:0,commission:0,salaries:0,epf:0,socso:0,eis:0,levy:0,ot:0,electricity:0,water:0,gas:0,marketing:0,maintenance:0,wifi:0,rubbish:0,possaas:0,accounting:0,repair:0},
     fin:{posGross:0},audit:[]};
   // 合并库存：同名品项数量与库存值相加，成本用加权
@@ -2513,7 +2513,7 @@ function buildAggregate(){
     b.moves.forEach(m=>agg.moves.push({...m}));
     b.staff&&b.staff.forEach(s=>agg.staff.push({...s,_branch:id}));
     b.payables.forEach(p=>agg.payables.push({...p}));
-    ['purchases','grn','transfers','staffLoans','wasteLog','offers','monthEnd'].forEach(k=>{(b[k]||[]).forEach(r=>agg[k].push({...r,_branch:id}));});
+    ['purchases','grn','transfers','staffLoans','wasteLog','offers','staffMeals','monthEnd'].forEach(k=>{(b[k]||[]).forEach(r=>agg[k].push({...r,_branch:id}));});
     b.items.forEach(it=>{
       if(!itemMap[it.name]){itemMap[it.name]={...it,qty:0,batches:[]};itemMap[it.name]._costQtySum=0;itemMap[it.name]._costSum=0;}
       const a=itemMap[it.name];a.qty+=it.qty;a._costSum+=it.qty*it.cost;a._costQtySum+=it.qty;
@@ -2975,7 +2975,7 @@ let _aiMsgs=[],_aiBusy=false;
 function aiMonthLine(m){
   const v=varianceFor(m),pnl=monthlyPnL(m);const net=pnl.rev/1.06;const pc=x=>(x!=null&&net>0)?(x/net*100).toFixed(1)+'%':'—';
   const parts=[`${m}：销量 ${num(pnl.orders)} 份`,`营业额(含税) ${money(pnl.rev)}`,`理论成本 ${v.theo==null?'—':money(v.theo)}（${pc(v.theo)}）`];
-  parts.push(v.actual==null?'实际成本：算不出（缺'+(v.close==null?'月底盘点 ':'')+(v.open==null?'上月底盘点':'')+'）':`实际成本 ${money(v.actual)}（${pc(v.actual)}）= 月初库存 ${money(v.open)} + 进货 ${money(v.pur)} − 月底库存 ${money(v.close)}`);
+  parts.push(v.actual==null?'实际成本：算不出（缺'+(v.close==null?'月底盘点 ':'')+(v.open==null?'上月底盘点':'')+'）':`实际成本 ${money(v.actual)}（${pc(v.actual)}）= 月初库存 ${money(v.open)} + 进货 ${money(v.pur)} − 月底库存 ${money(v.close)} = 实耗 ${money(v.actualRaw)}，再扣招待食材成本 ${money(v.entCost||0)}、员工餐 ${money(v.staffMeal||0)}`);
   if(v.diff!=null)parts.push(`差异 ${v.diff>0?'+':''}${money(v.diff)}（${v.diffPct==null?'':(v.diffPct>0?'+':'')+v.diffPct.toFixed(1)+'%'}）；其中已记录报废 ${money(v.waste)}；实际成本已扣招待食材成本 ${money(v.entCost||0)}、员工餐 ${money(v.staffMeal||0)}`);
   return '- '+parts.join('；');
 }
@@ -3303,7 +3303,7 @@ function pgVarianceBody(){
       <div class="kpi"><div class="k">${zh?'实际成本':'Actual'}</div><div class="v sm">${v.actual==null?'—':money(v.actual)}</div><div class="mini">${zh?'占营业额':'of sales'} ${pctOf(v.actual)}</div></div>
       <div class="kpi"><div class="k">${zh?'差异':'Variance'}</div><div class="v sm" style="color:${col(v.diff)}">${v.diff==null?'—':(v.diff>0?'+':'')+money(v.diff)}</div><div class="mini">${v.diffPct==null?'':`${v.diffPct>0?'+':''}${v.diffPct.toFixed(1)}% · <span class="pill ${lvCls[lv]}">${lvTxt[lv]}</span>`}</div></div></div>
     <div class="card" style="padding:14px;margin:10px 0;">${bar(zh?'理论成本':'Theory',v.theo,'var(--blue,#2a5fa0)')}${bar(zh?'实际成本':'Actual',v.actual,v.diff>0?'var(--red,#b42318)':'var(--green,#1e7a3b)')}
-      <div class="mini" style="margin-top:8px;">${zh?`月初库存 ${v.open==null?'—':money(v.open)}（${v.srcO}）＋ 本月进货 ${money(v.pur)} － 月底库存 ${v.close==null?'—':money(v.close)}（${v.srcC}）；营业额（不含 SST）${money(v.net)}`:''}</div></div>
+      <div class="mini" style="margin-top:8px;">${zh?`月初库存 ${v.open==null?'—':money(v.open)}（${v.srcO}）＋ 本月进货 ${money(v.pur)} － 月底库存 ${v.close==null?'—':money(v.close)}（${v.srcC}）${(v.entCost||v.staffMeal)?` ＝ 实耗 ${money(v.actualRaw)} － 招待食材成本 ${money(v.entCost||0)} － 员工餐 ${money(v.staffMeal||0)} ＝ 实际成本 ${money(v.actual)}`:''}；营业额（不含 SST）${money(v.net)}`:''}</div></div>
     ${explain}
     <div class="fb" style="margin-top:12px;"><h2 class="h" style="margin:0;font-size:15px;">${zh?'按食材看（只含配方里「关联原料」的食材）':'By ingredient'}</h2></div>
     ${rows.length?`<div class="mini" style="margin:4px 0 8px;">${zh?'理论该用＝销量 × 配方用量；实际＝上月底盘点量 ＋ 本月进货量 － 本月底盘点量。要单位一致才准（配方用量的单位要和进货/盘点的单位相同）。':''}${rowsOk.length?'':(zh?' <b>目前这些食材都没有盘点数量，算不出实际。</b>':'')}</div><div id="dvList" class="inv-grid">${itemCards}</div>`:`<div class="empty">${zh?'配方里还没有食材关联到库存品项，或这个月没有销量。到「配方成本」给每道菜的材料选好「关联原料」，这里就会按食材显示差异。':'No linked ingredients'}</div>`}`;
@@ -3597,7 +3597,7 @@ function pgProc(){
   if(can('transfer'))cards.push(["transfer","🔁",LANG==="zh"?"跨店调拨":"Transfer",LANG==="zh"?"物品调拨 + 人力借调":"Items + staff loans",var_navy()]);
   if(can('waste'))cards.push(["waste2","🗑",LANG==="zh"?"报废损耗":"Wastage",LANG==="zh"?"成本×数量 · 原因备注":"Cost × qty · reason",var_red()]);
   if(can('ent'))cards.push(["offer","🎁",LANG==="zh"?"招待 / 赠送":"Offers",LANG==="zh"?"ENT/Offer · 负责人":"ENT/Offer · in-charge",var_amber()]);
-  if(can('ent'))cards.push(["staffmeal","🍚",LANG==="zh"?"员工餐":"Staff Meals",LANG==="zh"?"记成本价 · 从食材成本里扣":"Cost · deducted from food cost",var_green()]);
+  if(can('ent'))cards.push(["staffmeal","🍲",LANG==="zh"?"员工餐":"Staff Meals",LANG==="zh"?"记成本价 · 从食材成本里扣":"Cost · deducted from food cost",var_green()]);
   if(can('opex'))cards.push(["opexlog","🧾",LANG==="zh"?"运营开销记录":"OpEx Log",LANG==="zh"?"营销/维修/杂费 · 按月流水账":"Marketing/Maintenance/Misc · monthly log",var_teal()]);
   // 月末盘点已移到侧栏「库存」组（原盘点位置），此处不再重复卡片
   return `
