@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk188";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk189";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -4031,7 +4031,9 @@ async function meiReadFile(file){
 function meiPool(){const pool=[];supplierList().forEach(v=>{ensureGridCat(v.name).forEach(c=>pool.push({sup:v.name,cid:c.cid,name:c.name,key:meiKey(c.name),cjk:meiCJK(c.name),lat:meiTokens(c.name).filter(t=>/^[a-z0-9]+$/.test(t)),uom:c.uom||''}));});return pool;}
 function meiBigram(a,b){const A=invBigrams(a),B=invBigrams(b);if(!A.size||!B.size)return 0;let x=0;A.forEach(g=>{if(B.has(g))x++;});return x/Math.min(A.size,B.size)*0.6+x/(A.size+B.size-x)*0.4;}
 /* 对品项：记住的对照 > 品名词完全一样 > 中文名一样且只有一个 >（猜）。只有前三种才自动勾。 */
+const MEI_SYN={'coke':'Coca Cola'};   // Excel 里的简称 → 系统里的品名（业主确认：Coke＝Coca Cola）
 function meiMatch(name,pool){
+  const syn=MEI_SYN[meiKey(name)];if(syn){const k=meiKey(syn),h=pool.filter(p=>p.key===k);if(h.length===1)return {p:h[0],how:'exact',on:true};}
   const al=(d().meiAlias||{})[meiKey(name)];
   if(al){const p=pool.find(x=>x.sup===al.sup&&x.name===al.name);if(p)return {p,how:'alias',on:true};}
   const k=meiKey(name);const ex=pool.filter(p=>p.key===k);
@@ -4074,8 +4076,9 @@ function meiRowHTML(i){const zh=LANG==="zh",l=_mei.lines[i],b=_mei.blocks[l.bi];
   const sel=shown?`<select style="${(l.on&&!l.cid)||!l.cid?'border-color:#b42318;':''}" onchange="meiPick(${i},this.value)">${meiOpts(l)}</select>`:`<div class="mini">→ ${oEsc(l.sup)} · <b>${oEsc(l.sname)}</b> <a href="javascript:void(0)" onclick="meiSet(${i},'edit',true)">${zh?'改':'edit'}</a></div>`;
   const diff=l.chk?` <span class="pill p-r">${zh?`文件写 ${money(l.total)}，数量×单价＝${money(l.calc)}`:`file ${money(l.total)} ≠ ${money(l.calc)}`}</span>`:'';
   const np=l.noPrice?` <span class="pill p-a">${zh?'Excel 没单价':'no price'}</span>`:'';
+  const addUI=(!l.cid)?`<div class="fr" style="margin:6px 0 0;display:flex;gap:6px;"><select id="meiNs-${i}" style="flex:1;min-width:0;">${supplierList().map(v=>`<option value="${oEsc(v.name)}" ${v.name===meiDefSup(l.name)?'selected':''}>${oEsc(v.name)}</option>`).join('')}</select><button class="btn ghost sm" onclick="meiAddItem(${i})">${zh?'＋新增为品项':'+ Add item'}</button></div>`:'';
   return `<div class="odc ${l.on?'':'inv-off'}" id="mei-${i}"><div class="odc-h"><label class="inv-ck"><input type="checkbox" ${l.on?'checked':''} onchange="meiSet(${i},'on',this.checked)"><span class="odc-n">${oEsc(l.name)} ${meiBadge(l)}</span></label>
-    <div class="mini" style="margin-left:auto;">${+(+l.qty).toFixed(3)} ${oEsc(l.uom)} × ${l.price==null?'—':money(l.price)} = <b>${money(l.calc)}</b></div></div>${diff}${np}<div class="fr" style="margin:6px 0 0;">${sel}</div></div>`;}
+    <div class="mini" style="margin-left:auto;">${+(+l.qty).toFixed(3)} ${oEsc(l.uom)} × ${l.price==null?'—':money(l.price)} = <b>${money(l.calc)}</b></div></div>${diff}${np}<div class="fr" style="margin:6px 0 0;">${sel}</div>${addUI}</div>`;}
 function meiReview(){
   const zh=LANG==="zh",v=_mei;const on=ym=>ym;
   const groups=v.blocks.map((b,bi)=>{const ls=v.lines.map((l,i)=>[l,i]).filter(([l])=>l.bi===bi);const sub=ls.reduce((s,[l])=>s+l.calc,0);
@@ -4092,6 +4095,17 @@ function meiReview(){
     <button class="btn block brand" style="margin-top:6px;" onclick="meiApply()">${zh?'确认写入月末盘点':'Save'}</button>`);
   meiTotals();
 }
+function meiDefSup(name){const s=supplierList().map(v=>v.name);const f=re=>s.find(x=>re.test(x));
+  if(/tissue|roll|paper|纸|gas|煤气|dishwash|bleach|handwash|cleaner/i.test(name))return f(/洗洁精|Detergent|Tissue/i)||s[0];
+  if(/bag|container|box|straw|chopstick|spoon|cloth|盒|袋|筷|吸管/i.test(name))return f(/包装|Packag/i)||s[0];return s[0];}
+async function meiAddItem(i){   // 系统里没有这个品项：在选的供应商下面新增（名字用 Excel 里的名字，单位/单价照 Excel）
+  const zh=LANG==="zh",l=_mei.lines[i],sel=document.getElementById('meiNs-'+i);const sup=sel&&sel.value;if(!sup)return;
+  if(!confirm(zh?`在「${sup}」下面新增品项「${l.name}」？`:'Add item?'))return;
+  const cat=ensureGridCat(sup);let c0=cat.find(x=>meiKey(x.name)===meiKey(l.name));
+  if(!c0){c0={cid:gridCid(),name:l.name,code:'',uom:l.uom||'',spec:'',price:l.price>0?l.price:0};cat.push(c0);auditLog("新增品项（导入盘点）",sup+" · "+l.name,"","");}
+  const sc=(document.querySelector('.odl')||{}).scrollTop||0;
+  _mei.pool=meiPool();Object.assign(l,{sup,cid:c0.cid,sname:c0.name,how:'manual',on:true});
+  await save();meiReview();const o=document.querySelector('.odl');if(o)o.scrollTop=sc;}
 function meiRow(i){const row=document.getElementById('mei-'+i);if(row)row.outerHTML=meiRowHTML(i);}
 function meiSet(i,f,val){const l=_mei.lines[i];l[f]=val;if(f==='on'&&val&&!l.cid){l.on=false;meiRow(i);meiTotals();return alert(LANG==="zh"?'先选好系统里的品项，再勾选':'Pick an item first');}
   meiRow(i);meiTotals();}
