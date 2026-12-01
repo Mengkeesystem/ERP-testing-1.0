@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk187";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk188";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2811,9 +2811,18 @@ async function setRevManual(v){
    rate   ①成本率法：COGS = 净营业额 × 成本率%（当天/平时快速估算）
    period ②进销存实耗法：COGS = 月初库存 + 本月进货 − 月末库存（月底结真账，最准）
    bom    ③配方法：COGS = Σ(配方成本 × 销量)（招牌菜单品毛利）*/
-function costCfg(){
-  const c=(d().costConfig)||{};
-  return {mode:'period', rate:(c.rate!=null?c.rate:35), openStock:+c.openStock||0, closeStock:+c.closeStock||0, purOverride:(c.purOverride===''||c.purOverride==null)?null:+c.purOverride};
+function costCfg(m){
+  /* 月初/月末库存/本月进货（mk188）：每个月各自手填（存在 costConfig.stockByMonth[月份]={open,close,pur}，月份之间互不影响）；
+     没手填就自动读「月末盘点」：月初＝上个月最后一次月末盘点的金额合计，月末＝这个月的；都没有＝0（不乱估）。
+     mk187 以前的旧写法（costConfig 里直接放 openStock/closeStock/purOverride，没有月份）只对「利润大盘当前月」有效，
+     第一次再手填时会被搬进当前月、旧字段清掉。 */
+  m=m||costMonth;const c=(d().costConfig)||{};const bm=(c.stockByMonth||{})[m]||{};const flat=(m===costMonth);   // 旧写法没有月份，只当作利润大盘当前月的数
+  const fo=flat?(+c.openStock||0):0,fc=flat?(+c.closeStock||0):0,fp=flat?((c.purOverride===''||c.purOverride==null)?null:+c.purOverride):null;
+  const mo=+bm.open>0?+bm.open:fo,mc=+bm.close>0?+bm.close:fc;
+  const pur=(bm.pur!=null&&bm.pur!=='')?+bm.pur:fp;
+  let ao=0,ac=0;if(!mo){const v=monthEndValue(prevMonthOf(m));if(v>0)ao=v;}if(!mc){const v=monthEndValue(m);if(v>0)ac=v;}
+  return {mode:'period', rate:(c.rate!=null?c.rate:35), openStock:mo||ao, closeStock:mc||ac, openAuto:!mo&&ao>0, closeAuto:!mc&&ac>0,
+    legacy:!!(fo||fc||fp!=null)&&!((+bm.open>0)||(+bm.close>0)||bm.pur!=null), purOverride:pur};
 }
 // 食材成本率目标（每间店各自设；业主 2026-11-25：OKR 34%、PAPA 32%、PJ 37%，其余分店取中间值 34%）
 const FOOD_TARGET_DEFAULT={b1:34,b2:32,b3:37};
@@ -2857,10 +2866,10 @@ function monthEndRecs(m){ // 该月每家供应商「最后一次」月末盘点
 function monthEndValue(m){const r=monthEndRecs(m);return r?r.reduce((q,x)=>q+(+x.price||0),0):null;}
 function purchasesOf(m){let sum=0;(d().moves||[]).forEach(r=>{if(r.type==='in'&&String(r.date||'').slice(0,7)===m)sum+=(+r.amt||0);});(d().purchases||[]).forEach(r=>{if(String(r.date||'').slice(0,7)===m)sum+=(+r.price||0);});return sum;}
 function varianceFor(m){
-  const sales=monthSales(m),pnl=monthlyPnL(m),cfg=costCfg();
-  let close=monthEndValue(m),open=monthEndValue(prevMonthOf(m)),srcO='盘点',srcC='盘点';
-  if(m===costMonth){if(close==null&&cfg.closeStock>0){close=cfg.closeStock;srcC='手填';}if(open==null&&cfg.openStock>0){open=cfg.openStock;srcO='手填';}}
-  const pur=(m===costMonth&&cfg.purOverride!=null)?cfg.purOverride:purchasesOf(m);
+  const sales=monthSales(m),pnl=monthlyPnL(m),cfg=costCfg(m);   // 和利润大盘同一套规则：这个月手填的优先，没手填才读月末盘点
+  let close=cfg.closeStock>0?cfg.closeStock:null,open=cfg.openStock>0?cfg.openStock:null;
+  const srcO=cfg.openAuto?'盘点':'手填',srcC=cfg.closeAuto?'盘点':'手填';
+  const pur=cfg.purOverride!=null?cfg.purOverride:purchasesOf(m);
   const theo=sales.length?pnl.cogs:null;
   const actual=(open!=null&&close!=null)?Math.max(0,open+pur-close):null;
   const net=pnl.rev>0?pnl.rev/1.06:revManualNet(m);
@@ -3227,7 +3236,19 @@ function pgVarianceBody(){
     ${rows.length?`<div class="mini" style="margin:4px 0 8px;">${zh?'理论该用＝销量 × 配方用量；实际＝上月底盘点量 ＋ 本月进货量 － 本月底盘点量。要单位一致才准（配方用量的单位要和进货/盘点的单位相同）。':''}${rowsOk.length?'':(zh?' <b>目前这些食材都没有盘点数量，算不出实际。</b>':'')}</div><div id="dvList" class="inv-grid">${itemCards}</div>`:`<div class="empty">${zh?'配方里还没有食材关联到库存品项，或这个月没有销量。到「配方成本」给每道菜的材料选好「关联原料」，这里就会按食材显示差异。':'No linked ingredients'}</div>`}`;
 }
 async function setCostMode(m){const x=d();x.costConfig=x.costConfig||{};x.costConfig.mode=m;await save();render();}
-async function setCostParam(f,v){const x=d();x.costConfig=x.costConfig||{};x.costConfig[f]=v;await save();render();}
+async function setCostParam(f,v){const x=d();const o=x.costConfig=x.costConfig||{};
+  if(f!=='openStock'&&f!=='closeStock'&&f!=='purOverride'){o[f]=v;await save();render();return;}
+  const key={openStock:'open',closeStock:'close',purOverride:'pur'}[f];
+  if(!o.stockByMonth){   // 第一次按月份存：把旧写法（没有月份的）搬进当前月，再清掉旧字段，不丢当前月已经填的数
+    o.stockByMonth={};const e={};
+    if(+o.openStock>0)e.open=+o.openStock;if(+o.closeStock>0)e.close=+o.closeStock;if(o.purOverride!==''&&o.purOverride!=null)e.pur=+o.purOverride;
+    if(Object.keys(e).length)o.stockByMonth[costMonth]=e;
+    delete o.openStock;delete o.closeStock;delete o.purOverride;}
+  const e=o.stockByMonth[costMonth]=o.stockByMonth[costMonth]||{};
+  if(key==='pur'){if(v===''||v==null||isNaN(+v))delete e.pur;else e.pur=+v;}
+  else{if(+v>0)e[key]=+v;else delete e[key];}
+  if(!Object.keys(e).length)delete o.stockByMonth[costMonth];
+  await save();render();}
 function dashDays(){   // 折算用的天数：当月＝到今天为止的天数；以前的月份＝那个月的实际天数
   const m=String(costMonth||'').match(/^(\d{4})-(\d{2})$/);if(!m)return 30;
   if(costMonth===TODAY.slice(0,7))return Math.max(1,+TODAY.slice(8,10));
@@ -3271,6 +3292,8 @@ function dashCostHTML(){
         <label>${zh?"月初库存 RM":"Opening RM"}<input type="number" inputmode="decimal" step="0.01" value="${cfg.openStock}" onchange="setCostParam('openStock',+this.value)"></label>
         <label>${zh?"本月进货 RM":"Purchases RM"}<input type="number" inputmode="decimal" step="0.01" placeholder="${autoPur.toFixed(2)}" value="${cfg.purOverride!=null?cfg.purOverride:''}" onchange="setCostParam('purOverride',this.value)"></label>
         <label>${zh?"月末库存 RM":"Closing RM"}<input type="number" inputmode="decimal" step="0.01" value="${cfg.closeStock}" onchange="setCostParam('closeStock',+this.value)"></label></div>
+      ${cfg.legacy?`<div class="mini" style="margin-top:6px;color:var(--amber);">${zh?'上面有旧的手填数（以前版本填的，不分月份）。想改成按月份自动读月末盘点：把月初、月末库存清成 0 再重填。':''}</div>`:''}
+      ${(cfg.openAuto||cfg.closeAuto)?`<div class="mini" style="margin-top:6px;color:var(--green);">${zh?`${cfg.openAuto?'月初库存＝上个月月末盘点':''}${cfg.openAuto&&cfg.closeAuto?'；':''}${cfg.closeAuto?'月末库存＝本月月末盘点':''}（自动读取；要改就直接在上面填，填的数优先，清成 0 就回到自动）`:''}</div>`:''}
       <div class="grid g3 cc-in" style="margin-top:10px;"><label style="grid-column:1/-1;">${zh?`${monthLabel2(costMonth)} 净营业额 RM（POS 报表的 NET SALES，不含 SST）`:`Net sales RM (excl. SST)`}<input type="number" inputmode="decimal" step="0.01" value="${revManualNet(costMonth)||''}" placeholder="${zh?'还没导入 POS 销量时，可以手填':'manual'}" ${(isAgg()||!finWriter(curOutlet))?'disabled':''} onchange="setRevManual(this.value)"></label></div>
       <div class="mini" style="margin-top:8px;">${zh?`本月进货留空＝自动取 ${monthLabel2(costMonth)} 的进货单（现在 ${money(autoPur)}），注意自动数会把洗洁精、煤气这类开销也算进去，要的话请手填「本月进货」。月底盘点后填「月末库存」就出真账。营业额：有导入 POS 销量就用 POS，没有才用手填的数。`:`Leave purchases empty to use the month's purchases.`}</div>
     </div>`;
