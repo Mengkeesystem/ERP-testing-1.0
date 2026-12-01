@@ -1529,7 +1529,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk219";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk220";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -3975,7 +3975,7 @@ function pgOrderInvBody(){
   // 二级：供应商 → 月份标签 + Invoice 卡片（合并成一页）
   const ords=(groups[oiSel]||[]);
   const mMap={};ords.forEach(o=>{const m=oiMonthOf(o);(mMap[m]=mMap[m]||[]).push(o);});
-  const months=Object.keys(mMap).sort().reverse();
+  const months=Object.keys(mMap).filter(monthOK).sort().reverse();
   const cur=(oiMonth&&mMap[oiMonth])?oiMonth:months[0];
   const list=(mMap[cur]||[]).sort((a2,b2)=>(b2.confirmedAt||b2.ts)-(a2.confirmedAt||a2.ts));
   const chips=`<div class="seg mtabs nox">${months.map(m=>`<button class="${m===cur?'active':''}" onclick="setOiMonth('${m}')">${monthLabel2(m)} <span class="mini">${mMap[m].length}</span></button>`).join('')}</div>`;
@@ -4002,7 +4002,10 @@ function setDcSearch(v){dcSearch=(v||'').trim();render();}
 let costMonth = TODAY.slice(0,7);
 function setCostMonth(m){costMonth=m;render();window.scrollTo(0,0);}
 function monthLabel2(m){if(!m)return '';const[y,mm]=m.split('-');return LANG==="zh"?(y+"年"+(+mm)+"月"):m;}
-function availMonths(){const s=new Set([costMonth,TODAY.slice(0,7)]);(d().purchases||[]).forEach(r=>{if(r.date)s.add(r.date.slice(0,7));});Object.keys(d().monthlySales||{}).forEach(m=>s.add(m));Object.keys(d().monthClose||{}).forEach(m=>s.add(m));Object.keys(d().opexByMonth||{}).forEach(m=>s.add(m));(d().monthEnd||[]).forEach(r=>{if(r.date)s.add(r.date.slice(0,7));});return [...s].filter(Boolean).sort().reverse();}
+/* 系统从 2026 年 11 月开始正式用（业主 2026-12-03）：所有月份标签只显示 2026-11 以后的月份；更早的记录（例如打错年份的、测试留下的）不删，只是不显示、不进任何月份选择。 */
+const MONTH_FLOOR='2026-11';
+function monthOK(m){return !!m&&String(m).slice(0,7)>=MONTH_FLOOR;}
+function availMonths(){const s=new Set([costMonth,TODAY.slice(0,7)]);(d().purchases||[]).forEach(r=>{if(r.date)s.add(r.date.slice(0,7));});Object.keys(d().monthlySales||{}).forEach(m=>s.add(m));Object.keys(d().monthClose||{}).forEach(m=>s.add(m));Object.keys(d().opexByMonth||{}).forEach(m=>s.add(m));(d().monthEnd||[]).forEach(r=>{if(r.date)s.add(r.date.slice(0,7));});return [...s].filter(monthOK).sort().reverse();}
 function monthLocked(m){const mc=(d().monthClose||{})[m];return !!(mc&&mc.locked);}
 function monthAvgPrice(month,item){ // 原料当月加权平均进价（锁定后取归档值）
   const mc=(d().monthClose||{})[month];
@@ -4927,7 +4930,7 @@ function pgSales(){
   /* 销售数据（按月）：看每个月每道菜卖了几份、营业额、毛利；数据来自「月度核算」里导入的 POS 销量 / 手动录入的月销量（d().monthlySales），
      老板可以点月份标签切换。菜价是含 SST 价（POS 报表金额×1.06），营业额净额＝含税÷1.06。 */
   const x=d();const zh=LANG==="zh";const m=costMonth;
-  const months=[...new Set([m,...Object.keys(x.monthlySales||{}).filter(k=>(x.monthlySales[k]||[]).length)])].sort().reverse();
+  const months=[...new Set([m,TODAY.slice(0,7),...Object.keys(x.monthlySales||{}).filter(k=>(x.monthlySales[k]||[]).length)])].filter(monthOK).sort().reverse();
   const dishes=x.dishCosts||[];
   const rows=monthSales(m).map(sv=>{const dc=dishes.find(y=>y.id===sv.dishId);if(!dc)return null;const q=+sv.qty||0;const price=+dc.price||0;const uc=dishCostForMonth(dc,m);
     return {dc,name:(dc.cn||dc.en||dc.code||''),en:dc.en||'',q,price,uc,rev:price*q,cogs:uc*q,hasCost:uc>0,g:dishGroup(dc)};}).filter(r=>r&&r.q);
@@ -6086,7 +6089,7 @@ function rankTotals(rows){
 function pgRank(){return finTabs('rank')+pgRankBody();}
 function pgRankBody(){
   const zh=LANG==="zh",cur=TODAY.slice(0,7),pm=prevMonthOf(cur);
-  const months=[prevMonthOf(pm),pm,cur];if(!rankMonth)rankMonth=pm;const m=rankMonth;
+  const months=[prevMonthOf(pm),pm,cur].filter(monthOK);if(!rankMonth||!months.includes(rankMonth))rankMonth=months.includes(pm)?pm:months[months.length-1];const m=rankMonth;
   if(!ROLES[curRole].allBranch)return `<div class="empty">${zh?'各分店排行只给执行董事、人事经理、运营经理看。':'Owner / area managers only.'}</div>`;
   const rows=rankData(m),T=rankTotals(rows);
   const sorted=rows.slice().sort((a,b)=>{
@@ -6811,7 +6814,7 @@ function setOpexLogMonth(m){opexLogMonth=m;render();window.scrollTo(0,0);}
 function setGrnMonth(m){grnMonth=m;render();window.scrollTo(0,0);}
 function setOfferMonth(m){offerMonth=m;render();window.scrollTo(0,0);}
 function setTransferMonth(m){transferMonth=m;render();window.scrollTo(0,0);}
-function logMonths(recs){const s=new Set((recs||[]).map(r=>(r.date||'').slice(0,7)).filter(Boolean));s.add(TODAY.slice(0,7));return [...s].sort().reverse();}
+function logMonths(recs){const s=new Set((recs||[]).map(r=>(r.date||'').slice(0,7)).filter(monthOK));s.add(TODAY.slice(0,7));return [...s].sort().reverse();}
 function logMonthTabs(months,cur,setter){return `<div class="seg" style="flex-wrap:wrap;margin-bottom:8px;">${months.map(m=>`<button class="${m===cur?'active':''}" onclick="${setter}('${m}')">${monthLabel(m)}</button>`).join('')}</div>`;}
 let gridCurMonth='';                            // 当前网格实际渲染的月份（合计计算以此为准，避免 ledgerMonth='all' 导致合计归零）
 function setLedgerMonth(v){ledgerMonth=v;render();window.scrollTo(0,0);}
@@ -6974,11 +6977,11 @@ function myNow(){return new Date(Date.now()+8*3600*1000);}
 function autoGridMonth(){
   const n=myNow(),y=n.getUTCFullYear(),m=n.getUTCMonth()+1,day=n.getUTCDate(),hr=n.getUTCHours();
   if(day===1&&hr<9)return false;                      // 1 号 9 点之前还不创建
-  const key=y+'-'+String(m).padStart(2,'0');const x=d();if(!Array.isArray(x.gridMonths))x.gridMonths=monthsFrom('2026-06');
+  const key=y+'-'+String(m).padStart(2,'0');const x=d();if(!Array.isArray(x.gridMonths))x.gridMonths=monthsFrom(MONTH_FLOOR);
   if(x.gridMonthAuto===key)return false;
   x.gridMonthAuto=key;if(!x.gridMonths.includes(key)){x.gridMonths.push(key);}return true;
 }
-function ensureGridMonths(){if(!Array.isArray(d().gridMonths))d().gridMonths=monthsFrom('2026-06');if(autoGridMonth())setTimeout(()=>{try{save();}catch(e){}},0);return d().gridMonths;}
+function ensureGridMonths(){if(!Array.isArray(d().gridMonths))d().gridMonths=monthsFrom(MONTH_FLOOR);if(autoGridMonth())setTimeout(()=>{try{save();}catch(e){}},0);return d().gridMonths;}
 setInterval(()=>{try{if(typeof AUTH==='function'&&curUser&&['purchase','grn','monthend'].includes(curPage)&&autoGridMonth()){save();if(!isBusyEditing())render();}}catch(e){}},60000);
 // 长按月份（0.5 秒）：运营经理以上可编辑 / 删除
 function canMonthEdit(){return ['owner','hrmgr','area'].includes(curRole)&&(!curUser||['owner','hrmgr','area'].includes(curUser.role));}
@@ -7540,7 +7543,7 @@ async function pcDecide(key,st){
 function pcSetThreshold(){const v=prompt(LANG==="zh"?'涨跌超过百分之几就提醒？（现在 '+priceAlertPct()+'%）':'Alert when price moves more than (%):',priceAlertPct());if(v==null)return;const n=+v;if(!(n>0&&n<100))return alert(LANG==="zh"?'请输入 1–99 之间的数字':'Enter 1-99');d().priceAlertPct=n;save();render();}
 function pgPriceChg(){
   const zh=LANG==="zh",w=subCanW('purchase');const all=priceChanges();
-  const months=[...new Set(all.map(c=>(c.date||'').slice(0,7)))].sort().reverse();
+  const months=[...new Set(all.map(c=>(c.date||'').slice(0,7)))].filter(monthOK).sort().reverse();
   const inM=all.filter(c=>pcMonth==='all'||(c.date||'').slice(0,7)===pcMonth);
   const cnt=k=>inM.filter(c=>c.st===k).length;
   const list=inM.filter(c=>pcFilter==='all'||c.st===pcFilter);
@@ -7602,7 +7605,7 @@ function pgLedger(mod){
   // —— 单一供应商：按月整表录入（网格）——
   const arrAll=arr.filter(r=>r.supplier===selSupplier);
   const dataMonths=[...new Set(arrAll.map(r=>(r.date||'').slice(0,7)).filter(Boolean))];
-  const months=[...new Set([...ensureGridMonths(),...dataMonths])].sort().reverse();
+  const months=[...new Set([...ensureGridMonths(),...dataMonths])].filter(monthOK).sort().reverse();
   const curM=(ledgerMonth!=='all'&&months.includes(ledgerMonth))?ledgerMonth:(months.includes(TODAY.slice(0,7))?TODAY.slice(0,7):months[0]);
   const supHead=`<div class="fb"><h2 class="h" style="margin:0;">${cfg.icon} ${selSupplier}</h2><button class="btn ghost sm" onclick="backSupplier()">← ${LANG==="zh"?"供应商列表":"Suppliers"}</button></div>`;
   const tabs=`<div class="seg mtabs" style="flex-wrap:wrap;margin-bottom:8px;">${months.map(m=>`<button class="${m===curM?'active':''}" onclick="mTap('${m}')" onpointerdown="mLP(event,'${m}','${mod}')" onpointerup="mLPc()" onpointerleave="mLPc()" onpointercancel="mLPc()" oncontextmenu="return false">${monthLabel(m)}</button>`).join('')}${writable?`<button onclick="addGridMonth()">+ ${LANG==="zh"?"月份":"Month"}</button>`:''}</div>`;
@@ -8612,7 +8615,7 @@ function supBulkList(rows){ // rows:[{v,t,s}]
 // ---------- ① 进货单 / 退货补货 / 月末盘点 ----------
 function openGridBulk(mod){
   const zh=LANG==="zh";const sup=selSupplier;if(!sup)return;const cat=ensureGridCat(sup);const arr=d()[ledgerCfg(mod).arr]||[];
-  const months=[...new Set(arr.filter(r=>r.supplier===sup).map(r=>(r.date||'').slice(0,7)).filter(Boolean))].sort().reverse();
+  const months=[...new Set(arr.filter(r=>r.supplier===sup).map(r=>(r.date||'').slice(0,7)).filter(monthOK))].sort().reverse();
   const def=(ledgerMonth&&ledgerMonth!=='all')?ledgerMonth:TODAY.slice(0,7);if(!months.includes(def))months.unshift(def);
   const S=gEsc(sup);const priceOK=mod==='grn';
   openForm(`<h3>${zh?'批量管理品项':'Bulk edit items'} <span class="x" onclick="closeM()">×</span></h3>
