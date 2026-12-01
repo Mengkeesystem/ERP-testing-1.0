@@ -1526,7 +1526,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk201";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk202";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -3984,7 +3984,7 @@ function posGuessCols(rows){
   let hi=0,best=-1;for(let i=0;i<Math.min(15,rows.length);i++){const n=rows[i].filter(c=>String(c).trim()!==''&&isNaN(posNum(c))||/[A-Za-z一-鿿]/.test(String(c))).length;if(n>best){best=n;hi=i;}}
   const head=rows[hi].map(x=>String(x).trim().toLowerCase());
   const find=re=>head.findIndex(h=>re.test(h));
-  return {hi,name:find(/item|product|dish|menu|description|name|菜|品名|商品|名称|项目/),qty:find(/qty|quantity|sold|count|份|数量|销量|件/),amt:find(/amount|sales|total|revenue|value|金额|销售额|营业额|合计|小计/)};
+  return {hi,name:find(/item|product|dish|menu|description|desc|name|菜|品名|商品|名称|项目/),qty:find(/qty|quantity|sold|count|份|数量|销量|件/),amt:find(/amount|sales|total|revenue|value|@\(?rm|金额|销售额|营业额|合计|小计/)};
 }
 function posNorm(t){return String(t||'').toLowerCase().replace(/[^a-z0-9一-鿿]+/g,'');}
 function posBigrams(t){const n=posNorm(t),o=new Set();for(let i=0;i<n.length-1;i++)o.add(n.slice(i,i+2));if(n.length===1)o.add(n);return o;}
@@ -3992,6 +3992,7 @@ function posMatchDish(name){
   const dishes=d().dishCosts||[];const key=posNorm(name);if(!key)return null;
   const al=(d().posAlias||{})[key];if(al&&dishes.find(x=>x.id===al))return {id:al,how:'alias'};
   for(const dc of dishes){if([dc.cn,dc.en,dc.code,((dc.code||'')+' '+(dc.cn||''))].some(v=>v&&posNorm(v)===key))return {id:dc.id,how:'exact'};}
+  const cm=String(name).match(/\[([A-Za-z0-9.]+)\]/);if(cm){const dc=dishes.find(x=>x.code&&String(x.code).toLowerCase()===cm[1].toLowerCase());if(dc)return {id:dc.id,how:'code'};}   /* 只有编号对上：可能是同一道菜，也可能是新旧菜单编号撞了，所以不自动勾，要人确认 */
   const a=posBigrams(name);if(!a.size)return null;let best=null,bs=0;
   for(const dc of dishes){for(const v of [dc.cn,dc.en]){const b=posBigrams(v);if(!b.size)continue;let x=0;a.forEach(g=>{if(b.has(g))x++;});const sc=x/Math.min(a.size,b.size)*0.6+x/(a.size+b.size-x)*0.4;if(sc>bs){bs=sc;best=dc.id;}}}
   return bs>=0.6?{id:best,how:'guess'}:null;
@@ -4008,19 +4009,27 @@ function posImport(month){
   inp.click();
 }
 function posBuild(){
-  const c=_pos.cols,rows=_pos.rows;const agg={};
-  for(let i=c.hi+1;i<rows.length;i++){const r=rows[i];const nm=String(r[c.name]??'').trim();if(!nm||c.name<0||c.qty<0||/^(grand\s*total|sub\s*total|total|合计|总计|小计|总数)$/i.test(nm))continue;
-    const q=posNum(r[c.qty]);if(!q)continue;const k=posNorm(nm);if(!k)continue;
-    if(!agg[k])agg[k]={name:nm,qty:0,amt:0};agg[k].qty+=q;if(c.amt>=0)agg[k].amt+=posNum(r[c.amt]);}
+  /* 新 POS「ITEM DETAILS SALES REPORT」的特点（业主 2026-12-01 的 11 月报表）：① 菜名前面有 [A001] 这种编号；② 外带单会另列一行「<T.A> [A001]…」，要和堂食那行合并；
+     ③ 同一道菜可能在两个分类里各列一次（数量金额完全一样，如 [A057]），只算一次；④ 每个分类下面有没有菜名的小计行、最后有「TOTAL QTY」行，要跳过。 */
+  const c=_pos.cols,rows=_pos.rows;const agg={},seen={};let dups=0;
+  const junk=/^(grand\s*total|sub\s*total|total\b|合计|总计|小计|总数|end of report|date range)/i;
+  for(let i=c.hi+1;i<rows.length;i++){const r=rows[i];if(c.name<0||c.qty<0)break;let nm=String(r[c.name]??'').trim();if(!nm||junk.test(nm))continue;
+    const ta=/^<\s*t\.?\s*a\.?\s*>/i.test(nm);nm=nm.replace(/^<\s*t\.?\s*a\.?\s*>\s*/i,'').trim();
+    const q=posNum(r[c.qty]);if(!q)continue;const amt=c.amt>=0?posNum(r[c.amt]):0;
+    const cm=nm.match(/\[([A-Za-z0-9.]+)\]/);const k=cm?'c:'+cm[1].toLowerCase():posNorm(nm);if(!k||k==='c:')continue;
+    if(cm){const sk0=(ta?'t:':'')+k,sk=seen[sk0];if(sk&&sk.q===q&&Math.abs(sk.a-amt)<0.005){dups++;continue;}seen[sk0]={q,a:amt};}
+    if(!agg[k])agg[k]={name:nm,qty:0,amt:0};agg[k].qty+=q;agg[k].amt+=amt;}
+  _pos.dups=dups;
   const prev=Object.fromEntries((_pos.lines||[]).map(l=>[posNorm(l.name),l]));
   _pos.lines=Object.values(agg).map(l=>{const old=prev[posNorm(l.name)];const m=old?{id:old.dishId,how:old.how}:posMatchDish(l.name);
-    return {...l,dishId:m?m.id:0,how:m?m.how:'',on:old?old.on:!!m};}).sort((a,b)=>b.qty-a.qty);
+    return {...l,dishId:m?m.id:0,how:m?m.how:'',on:old?old.on:(!!m&&(m.how==='exact'||m.how==='alias'))};   /* 只有「完全一样」和「以前记住的」自动勾；猜的、只对上编号的要人确认 */
+}).sort((a,b)=>b.qty-a.qty);
 }
 function posReview(){
   const zh=LANG==="zh",v=_pos,dishes=d().dishCosts||[],cols=v.rows[v.cols.hi]||[];
   const colOpts=sel=>`<option value="-1">${zh?'— 没有 —':'— none —'}</option>`+cols.map((h,i)=>`<option value="${i}" ${i===sel?'selected':''}>${oEsc(String(h).trim()||('列'+(i+1)))}</option>`).join('');
   const opts=sel=>`<option value="0">${zh?'— 不导入 —':'— skip —'}</option>`+dishes.map(dc=>`<option value="${dc.id}" ${dc.id===sel?'selected':''}>${oEsc((dc.code?dc.code+' ':'')+(dc.cn||dc.en))}</option>`).join('');
-  const rows=v.lines.map((l,i)=>`<div class="odc ${l.on?'':'inv-off'}" id="pr-${i}"><div class="odc-h"><label class="inv-ck"><input type="checkbox" ${l.on?'checked':''} onchange="posSet(${i},'on',this.checked)"><span class="odc-n">${oEsc(l.name)}${l.how==='guess'?` <span class="pill p-a">${zh?'猜的，请核对':'guess'}</span>`:''}</span></label><b>${num(l.qty)}</b></div>
+  const rows=v.lines.map((l,i)=>`<div class="odc ${l.on?'':'inv-off'}" id="pr-${i}"><div class="odc-h"><label class="inv-ck"><input type="checkbox" ${l.on?'checked':''} onchange="posSet(${i},'on',this.checked)"><span class="odc-n">${oEsc(l.name)}${l.how==='guess'?` <span class="pill p-a">${zh?'猜的，请核对':'guess'}</span>`:''}${l.how==='code'?` <span class="pill p-a">${zh?'只对上编号，请核对':'code only'}</span>`:''}</span></label><b>${num(l.qty)}</b></div>
     <div class="fr" style="margin:8px 0 0;"><select onchange="posSet(${i},'dishId',+this.value)">${opts(l.dishId)}</select></div></div>`).join('')||`<div class="empty">${zh?'没读到菜品行，请检查上面的栏位选择':'No rows'}</div>`;
   const existing=monthSales(v.month).length;
   openForm(`<h3>${zh?'导入 POS 销售':'Import POS sales'} · ${monthLabel2(v.month)} <span class="x" onclick="closeM()">×</span></h3>
