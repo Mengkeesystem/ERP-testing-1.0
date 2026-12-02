@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk224";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk225";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2995,7 +2995,7 @@ function costCfg(m){
   const fo=flat?(+c.openStock||0):0,fc=flat?(+c.closeStock||0):0,fp=flat?((c.purOverride===''||c.purOverride==null)?null:+c.purOverride):null;
   const mo=+bm.open>0?+bm.open:fo,mc=+bm.close>0?+bm.close:fc;
   const pur=(bm.pur!=null&&bm.pur!=='')?+bm.pur:fp;
-  let ao=0,ac=0;if(!mo){const v=monthEndValue(prevMonthOf(m));if(v>0)ao=v;}if(!mc){const v=monthEndValue(m);if(v>0)ac=v;}
+  let ao=0,ac=0;if(!mo){const v=monthEndValue(prevMonthOf(m),m);if(v>0)ao=v;}if(!mc){const v=monthEndValue(m);if(v>0)ac=v;}
   return {mode:'period', rate:(c.rate!=null?c.rate:35), openStock:mo||ao, closeStock:mc||ac, openAuto:!mo&&ao>0, closeAuto:!mc&&ac>0,
     legacy:!!(fo||fc||fp!=null)&&!((+bm.open>0)||(+bm.close>0)||bm.pur!=null), purOverride:pur};
 }
@@ -3041,7 +3041,7 @@ function monthPurchases(){ // 本月进货金额（自动：采购进货 type=in
   const m=costMonth||TODAY.slice(0,7);
   let sum=0;
   (d().moves||[]).forEach(r=>{if(r.type==='in'&&String(r.date||'').slice(0,7)===m)sum+=(+r.amt||0);});
-  (d().purchases||[]).forEach(r=>{if(String(r.date||'').slice(0,7)===m&&!opexPurKey(r))sum+=(+r.price||0);});   /* mk224：开销品不算食材进货 */
+  (d().purchases||[]).forEach(r=>{if(String(r.date||'').slice(0,7)===m&&!(opexPurOn(m)&&opexPurKey(r)))sum+=(+r.price||0);});   /* mk224：开销品不算食材进货 */
   return sum;
 }
 function calcCOGS(){ // 依成本核算方式返回（整期金额，calcFin 再按日/周/月缩放）
@@ -3064,8 +3064,8 @@ function monthEndRecs(m){ // 该月每家供应商「最后一次」月末盘点
   const last={};recs.forEach(r=>{if(!last[r.supplier]||r.date>last[r.supplier])last[r.supplier]=r.date;});
   return recs.filter(r=>r.date===last[r.supplier]);
 }
-function monthEndValue(m){const r=monthEndRecs(m);return r?r.reduce((q,x)=>q+(opexPurKey(x)?0:(+x.price||0)),0):null;}   /* mk224：开销品不算库存值 */
-function purchasesOf(m){let sum=0;(d().moves||[]).forEach(r=>{if(r.type==='in'&&String(r.date||'').slice(0,7)===m)sum+=(+r.amt||0);});(d().purchases||[]).forEach(r=>{if(String(r.date||'').slice(0,7)===m&&!opexPurKey(r))sum+=(+r.price||0);});return sum;}
+function monthEndValue(m,forM){const ex=opexPurOn(forM||m);const r=monthEndRecs(m);return r?r.reduce((q,x)=>q+((ex&&opexPurKey(x))?0:(+x.price||0)),0):null;}   /* mk224：开销品不算库存值 */
+function purchasesOf(m){let sum=0;(d().moves||[]).forEach(r=>{if(r.type==='in'&&String(r.date||'').slice(0,7)===m)sum+=(+r.amt||0);});(d().purchases||[]).forEach(r=>{if(String(r.date||'').slice(0,7)===m&&!(opexPurOn(m)&&opexPurKey(r)))sum+=(+r.price||0);});return sum;}
 function varianceFor(m){
   const sales=monthSales(m),pnl=monthlyPnL(m),cfg=costCfg(m);   // 和利润大盘同一套规则：这个月手填的优先，没手填才读月末盘点
   let close=cfg.closeStock>0?cfg.closeStock:null,open=cfg.openStock>0?cfg.openStock:null;
@@ -4678,7 +4678,7 @@ function pgOpexBody(){
         <div class="row"><span class="mini">${LANG==="zh"?"🔒 个别项目已隐藏（权限限制）":"🔒 Breakdown hidden"}</span><span></span></div></div>`;
     }
     return `<h2 class="h" style="margin-top:14px;">${g} <span class="tag">${money(gtotal)}</span></h2>
-    <div class="pl">${rows.map(([k,z,e])=>{const linked=PAYROLL_ON&&labourKeys.includes(k);const fromLog=typeof OPEXLOG_CATS!=='undefined'&&OPEXLOG_CATS.some(c=>c[0]===k);const ref=plMap[k];const diff=linked&&Math.round((+o[k]||0))!==Math.round(ref||0);return `<div class="row"><span>${LANG==="zh"?z:e}${linked?` <span class="pill p-b" title="${LANG==="zh"?"可从人事薪资联动":"payroll-linked"}">🔗</span>`:''}${fromLog?` <span class="pill p-b" title="${LANG==="zh"?"实时读取运营开销记录":"live from OpEx Log"}">🔗</span>`:''}${OPEX_PUR_KEYS.includes(k)?(st=>` <span class="pill ${st==='auto'?'p-g':'p-b'}">${LANG==="zh"?(st==='auto'?'自动·来自进货单':st==='cons'?'已含在耗材合计':'手填'):(st==='auto'?'auto (purchases)':st==='cons'?'in total':'manual')}</span>`)(opexPurState(m,k)):''}${opexIsAuto(k)?` <span class="pill ${labourMode(o,m)==='auto'?'p-g':'p-b'}">${labourMode(o,m)==='auto'?(LANG==="zh"?"自动":"auto"):(LANG==="zh"?"手动":"manual")}</span>`:''}</span><b${diff?' style="color:var(--amber)"':''}>${money(opexEffective(o,m,k))}${diff?`<br><span class="mini">${LANG==="zh"?"薪资":"HR"} ${money(ref)}</span>`:''}</b></div>`;}).join('')}</div>`;
+    <div class="pl">${rows.map(([k,z,e])=>{const linked=PAYROLL_ON&&labourKeys.includes(k);const fromLog=typeof OPEXLOG_CATS!=='undefined'&&OPEXLOG_CATS.some(c=>c[0]===k);const ref=plMap[k];const diff=linked&&Math.round((+o[k]||0))!==Math.round(ref||0);return `<div class="row"><span>${LANG==="zh"?z:e}${linked?` <span class="pill p-b" title="${LANG==="zh"?"可从人事薪资联动":"payroll-linked"}">🔗</span>`:''}${fromLog?` <span class="pill p-b" title="${LANG==="zh"?"实时读取运营开销记录":"live from OpEx Log"}">🔗</span>`:''}${OPEX_PUR_KEYS.includes(k)&&opexPurOn(m)?(st=>` <span class="pill ${st==='auto'?'p-g':'p-b'}">${LANG==="zh"?(st==='auto'?'自动·来自进货单':st==='cons'?'已含在耗材合计':'手填'):(st==='auto'?'auto (purchases)':st==='cons'?'in total':'manual')}</span>`)(opexPurState(m,k)):''}${opexIsAuto(k)?` <span class="pill ${labourMode(o,m)==='auto'?'p-g':'p-b'}">${labourMode(o,m)==='auto'?(LANG==="zh"?"自动":"auto"):(LANG==="zh"?"手动":"manual")}</span>`:''}</span><b${diff?' style="color:var(--amber)"':''}>${money(opexEffective(o,m,k))}${diff?`<br><span class="mini">${LANG==="zh"?"薪资":"HR"} ${money(ref)}</span>`:''}</b></div>`;}).join('')}</div>`;
   }).join('')}
   <div class="pl" style="margin-top:12px;"><div class="row tot"><span>${LANG==="zh"?"每月 OpEx 总额":"Total OpEx"}</span><span>${money(total)}</span></div></div>`;
 }
@@ -4721,8 +4721,8 @@ function pgOpexMBody(){
   ${!w?`<div class="al al-a" style="margin-bottom:8px;"><div class="t">${zh?"只读":"Read-only"}</div>${zh?"你的角色或当前视图不能修改运营开销。":"Your role/view cannot edit OpEx."}</div>`:''}
   ${groups.map(([g,rows])=>{const gsub=rows.reduce((q,[k])=>q+opexEffective(o,m,k),0);return `<div class="card" style="padding:14px;margin-bottom:12px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="font-size:15px;">${g.replace(/^[^\s]+\s/,'')}</b><span class="mini">${money(gsub)}</span></div>
     ${rows.map(([k,lbl])=>`<div class="fr" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;">
-      <label style="flex:1;font-size:14px;">${lbl}${fromLog(k)?` <span class="pill p-b">${zh?'实时':'live'}</span>`:''}${OPEX_PUR_KEYS.includes(k)&&opexPurState(m,k)==='auto'?` <span class="pill p-g">${zh?'自动·进货单':'auto'}</span>`:''}</label>
-      <div style="display:flex;align-items:center;gap:6px;"><span class="mini">RM</span><input id="oxm_${k}" type="number" inputmode="decimal" step="0.01" min="0" value="${OPEX_PUR_KEYS.includes(k)?(opexPurState(m,k)==='manual'?opexEffective(o,m,k):''):opexEffective(o,m,k)}" ${OPEX_PUR_KEYS.includes(k)?`placeholder="${zh?(opexPurState(m,k)==='cons'?'已含在耗材合计':'自动 '+money(opexPurTotals(m)[k])):'auto'}"`:''} ${(locked||!w||fromLog(k))?'disabled':''} style="width:130px;text-align:right;font-size:16px;padding:10px 9px;border:1px solid var(--line2);border-radius:var(--radius-sm);background:var(--card);color:var(--ink);"></div>
+      <label style="flex:1;font-size:14px;">${lbl}${fromLog(k)?` <span class="pill p-b">${zh?'实时':'live'}</span>`:''}${OPEX_PUR_KEYS.includes(k)&&opexPurOn(m)&&opexPurState(m,k)==='auto'?` <span class="pill p-g">${zh?'自动·进货单':'auto'}</span>`:''}</label>
+      <div style="display:flex;align-items:center;gap:6px;"><span class="mini">RM</span><input id="oxm_${k}" type="number" inputmode="decimal" step="0.01" min="0" value="${OPEX_PUR_KEYS.includes(k)&&opexPurOn(m)?(opexPurState(m,k)==='manual'?opexEffective(o,m,k):''):opexEffective(o,m,k)}" ${OPEX_PUR_KEYS.includes(k)&&opexPurOn(m)?`placeholder="${zh?(opexPurState(m,k)==='cons'?'已含在耗材合计':'自动 '+money(opexPurTotals(m)[k])):'auto'}"`:''} ${(locked||!w||fromLog(k))?'disabled':''} style="width:130px;text-align:right;font-size:16px;padding:10px 9px;border:1px solid var(--line2);border-radius:var(--radius-sm);background:var(--card);color:var(--ink);"></div>
     </div>`).join('')}</div>`;}).join('')}
   <div class="dv-foot"><span>${zh?"本月运营开销小计":"Month subtotal"}</span><span style="display:flex;align-items:center;gap:12px;"><b>${money(sub)}</b>${(!locked&&w)?`<button class="btn brand sm" onclick="saveOpexM()">${zh?"保存本月":"Save"}</button>`:''}</span></div>`;
 }
@@ -4743,6 +4743,8 @@ function opexLogBarHTML(m){
 const OPEX_SUPPLIERS=["(洗洁精纸巾煤气) Detergent & Tissue& G","Paper Roll"];
 const OPEX_ITEM_RE=/\bgas\b|煤气|dishwash|bleach|handwash|floor cleaner|table cleaner|detergent|themarl|thermal roll|printer roll|收据卷纸|卷纸|洗碗水|洗洁精|漂白|洗手液|抹地|抹桌|洗衣粉|厕纸|jumbo roll/i;
 const OPEX_PUR_KEYS=['gas','dish','paper'];
+const OPEX_PUR_FROM='2026-12';   /* 业主：11 月的数不要动，从 12 月起才用这个规则 */
+function opexPurOn(m){return String(m||'')>=OPEX_PUR_FROM;}
 function opexPurKey(r){
   if(!r)return null;const n=String(r.item||'');
   if(!OPEX_SUPPLIERS.includes(r.supplier)&&!OPEX_ITEM_RE.test(n))return null;
@@ -4773,7 +4775,7 @@ function opexAutoVal(o,month,k){
 function labourMode(o,month){const c=(d().labourCfg||{})[month];if(c&&(c.mode==='auto'||c.mode==='manual'))return c.mode;return ['epf','socso','eis','levy'].some(k=>+(o||{})[k]>0)?'manual':'auto';}
 function opexEffective(o,month,k){
   if(typeof OPEXLOG_CATS!=='undefined'&&OPEXLOG_CATS.some(c=>c[0]===k))return opexLogMonthTotals(month)[k]||0;
-  if(OPEX_PUR_KEYS.includes(k)){const st=opexPurState(month,k);if(st==='manual')return +((d().opexByMonth||{})[month][k])||0;if(st==='cons')return 0;return opexPurTotals(month)[k]||0;}
+  if(OPEX_PUR_KEYS.includes(k)&&opexPurOn(month)){const st=opexPurState(month,k);if(st==='manual')return +((d().opexByMonth||{})[month][k])||0;if(st==='cons')return 0;return opexPurTotals(month)[k]||0;}
   if(opexIsAuto(k)&&labourMode(o,month)==='auto')return opexAutoVal(o,month,k);
   return +o[k]||0;
 }
@@ -4828,7 +4830,7 @@ function materializeOpex(month){ // 首次编辑某月→从"≤当月的最近�
     const prev=Object.keys(d().opexByMonth).filter(m=>m<month).sort();
     const src=prev.length?d().opexByMonth[prev[prev.length-1]]:opexTemplate();
     d().opexByMonth[month]=JSON.parse(JSON.stringify(src));
-    ['gas','dish','paper','cons'].forEach(k=>{if(k in d().opexByMonth[month])d().opexByMonth[month][k]=0;});   /* mk224：耗材每个月不同（默认自动读进货单），不从上个月复制 */
+    if(opexPurOn(month))['gas','dish','paper','cons'].forEach(k=>{if(k in d().opexByMonth[month])d().opexByMonth[month][k]=0;});   /* mk224：耗材每个月不同（默认自动读进货单），不从上个月复制 */
   }
   return d().opexByMonth[month];
 }
@@ -6702,7 +6704,7 @@ function openM(type,editId){
       const zh=LANG==='zh',base=curOpex(costMonth)||{};
       const G=[[zh?'人工成本':'Labour',['salaries','epf','socso','eis','levy','ot']],[zh?'租金':'Rent',['rent','commission']],[zh?'水电':'Utilities',['electricity','water']],[zh?'耗材（煤气·洗碗水·复印卷纸）':'Consumables',['gas','dish','paper','cons']],[zh?'营销与广告费':'Marketing',['marketing']],[zh?'维修与保养':'Maintenance',['maintenance']],[zh?'日常杂费':'Misc',['wifi','rubbish','possaas','accounting','repair']]];
       const used=new Set(),e=[];G.forEach(([g,ks],i)=>{e.push(['#'+i,g]);ks.forEach(k=>{used.add(k);e.push([k,+base[k]||0]);});});
-      Object.keys(base).filter(k=>!used.has(k)).forEach(k=>e.push([k,base[k]]));return e;})().map(([k,v])=>{if(k[0]==='#')return `<h4 style="margin:16px 0 4px;font-size:14px;color:var(--ink);border-bottom:1px solid var(--line2);padding-bottom:4px;">${v}</h4>`;const fromLog=typeof OPEXLOG_CATS!=='undefined'&&OPEXLOG_CATS.some(c=>c[0]===k);const au=opexIsAuto(k);const md=labourMode(curOpex(costMonth),costMonth);const av=au?opexAutoVal(curOpex(costMonth),costMonth,k):0;return `${k==='epf'?`<div class="fr" style="margin-top:10px;"><label>${LANG==='zh'?'EPF / SOCSO / EIS / 人头税 怎么算':'Statutory costs'}</label><input type="hidden" id="ox_mode" value="${md}"><div class="seg"><button type="button" id="oxmb_auto" class="${md==='auto'?'active':''}" onclick="labourModeUI('auto')">${LANG==='zh'?'自动（按马来西亚 %）':'Auto'}</button><button type="button" id="oxmb_manual" class="${md==='manual'?'active':''}" onclick="labourModeUI('manual')">${LANG==='zh'?'手动（自己算了填）':'Manual'}</button></div></div>`:''}<div class="fr"><label>${OPEX_ZH[k]&&LANG==='zh'?OPEX_ZH[k]+' · ':''}${k}${fromLog?' （来自开销记录，不能在此改）':''}</label><input id="ox_${k}" type="number" data-stored="${au?(+v||0):''}" value="${OPEX_PUR_KEYS.includes(k)?(opexPurState(costMonth,k)==='manual'?v:''):fromLog?opexEffective(curOpex(costMonth),costMonth,k):(au&&md==='auto'?av.toFixed(2):v)}" ${OPEX_PUR_KEYS.includes(k)?`placeholder="${LANG==='zh'?'留空＝自动（进货单 '+money(opexPurTotals(costMonth)[k])+'）':'auto'}"`:''} ${(fromLog||(au&&md==='auto'))?'disabled':''}></div>${k==='levy'?`<div class="fr"><label>${LANG==='zh'?'外劳人数（自动模式：人头税＝人数×RM154/月）':'Foreign workers'}</label><input id="ox_foreign" type="number" inputmode="numeric" min="0" step="1" value="${+(((d().labourCfg||{})[costMonth]||{}).foreign)||''}" ${md==='manual'?'disabled':''}></div>`:''}`;}).join('')}
+      Object.keys(base).filter(k=>!used.has(k)).forEach(k=>e.push([k,base[k]]));return e;})().map(([k,v])=>{if(k[0]==='#')return `<h4 style="margin:16px 0 4px;font-size:14px;color:var(--ink);border-bottom:1px solid var(--line2);padding-bottom:4px;">${v}</h4>`;const fromLog=typeof OPEXLOG_CATS!=='undefined'&&OPEXLOG_CATS.some(c=>c[0]===k);const au=opexIsAuto(k);const md=labourMode(curOpex(costMonth),costMonth);const av=au?opexAutoVal(curOpex(costMonth),costMonth,k):0;return `${k==='epf'?`<div class="fr" style="margin-top:10px;"><label>${LANG==='zh'?'EPF / SOCSO / EIS / 人头税 怎么算':'Statutory costs'}</label><input type="hidden" id="ox_mode" value="${md}"><div class="seg"><button type="button" id="oxmb_auto" class="${md==='auto'?'active':''}" onclick="labourModeUI('auto')">${LANG==='zh'?'自动（按马来西亚 %）':'Auto'}</button><button type="button" id="oxmb_manual" class="${md==='manual'?'active':''}" onclick="labourModeUI('manual')">${LANG==='zh'?'手动（自己算了填）':'Manual'}</button></div></div>`:''}<div class="fr"><label>${OPEX_ZH[k]&&LANG==='zh'?OPEX_ZH[k]+' · ':''}${k}${fromLog?' （来自开销记录，不能在此改）':''}</label><input id="ox_${k}" type="number" data-stored="${au?(+v||0):''}" value="${OPEX_PUR_KEYS.includes(k)&&opexPurOn(costMonth)?(opexPurState(costMonth,k)==='manual'?v:''):fromLog?opexEffective(curOpex(costMonth),costMonth,k):(au&&md==='auto'?av.toFixed(2):v)}" ${OPEX_PUR_KEYS.includes(k)&&opexPurOn(costMonth)?`placeholder="${LANG==='zh'?'留空＝自动（进货单 '+money(opexPurTotals(costMonth)[k])+'）':'auto'}"`:''} ${(fromLog||(au&&md==='auto'))?'disabled':''}></div>${k==='levy'?`<div class="fr"><label>${LANG==='zh'?'外劳人数（自动模式：人头税＝人数×RM154/月）':'Foreign workers'}</label><input id="ox_foreign" type="number" inputmode="numeric" min="0" step="1" value="${+(((d().labourCfg||{})[costMonth]||{}).foreign)||''}" ${md==='manual'?'disabled':''}></div>`:''}`;}).join('')}
       <div class="mini" style="margin:4px 0 8px;">${LANG==='zh'?'自动：EPF 13%、SOCSO 1.75%、EIS 0.2% 按「薪资总额」算（雇主部分，没有逐人封顶）；手动：你自己算好填进去。':''}</div>
       <button class="btn block brand" onclick="saveOpex()">${LANG==="zh"?"保存":"Save"}</button>`,
     suggest:`<h3>🤖 ${LANG==="zh"?"建议订货清单":"Suggested Reorder"} <span class="x" onclick="closeM()">×</span></h3>
