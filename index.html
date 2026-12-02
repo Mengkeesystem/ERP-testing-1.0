@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk229";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk230";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2009,6 +2009,23 @@ function applyPosDishes2(data){
 /* mk229：「配方成本」页显示/编辑的售价＝菜单价（不含 SST，和 POS 报表一样）；内部仍存「含 SST 价」（POS 编号菜 ×1.06），营业额算法不变。 */
 function dcPrice(dc){const v=+(dc&&dc.price)||0;return (dc&&dc.pcode&&v>0)?Math.round(v/1.06*100)/100:v;}
 function dcPriceStore(dc,v){v=+v||0;return (dc&&dc.pcode&&v>0)?Math.round(v*1.06*100)/100:v;}
+const MENU_PRICES1={"A001":35,"A002":38,"A003":35,"A004":38,"A005":40,"A082":38,"A006A":48,"A006B":50,"A006C":55,"A007A":51,"A007B":53,"A007C":58,"A008A":48,"A008B":50,"A008C":55,"A009":55,"A010A":48,"A010B":50,"A010C":55,"A011A":51,"A011B":53,"A011C":58,"A012A":51,"A012B":53,"A012C":58,"A013":60,"A083A":48,"A083C":55,"C001":58,"C003":88,"M001A":48,"M001B":55,"M005A":48,"M005B":55,"M007A":48,"M007B":55,"A017QA":60,"A017QB":65,"A017ZA":60,"A017ZB":65,"A018S":22,"A018L":32,"A019S":25,"A019L":35,"A021":35,"A022":35,"A023S":30,"A023L":40,"A024S":30,"A024L":40,"A025S":30,"A025L":40,"A028":60,"A029":60,"A030":60,"A031S":20,"A031M":30,"A031L":40,"A074":12,"A033S":20,"A033M":30,"A033L":40,"A034S":20,"A034M":30,"A034L":40,"A035S":18,"A035M":25,"A035L":32,"A036S":20,"A036M":30,"A036L":40,"A037S":20,"A037M":30,"A037L":40,"A038S":25,"A038L":40,"A039S":40,"A039L":80,"A040S":18,"A040M":28,"A040L":38,"A041S":28,"A041B":48,"A042A":5,"A042B":20,"A043S":40,"A043L":80,"A044S":13,"A044L":18,"A045S":13,"A045L":18,"A046S":13,"A046L":18,"A048S":13,"A048L":18,"A049S":13,"A049L":18,"A053S":13,"A053L":18,"A054":13,"A055S":15,"A055M":18,"A055L":23,"A056":18,"A058":10,"A076S":18,"A076B":25,"A059":2,"A060":8,"A061":12,"A062":13,"A063":15,"A064":12,"A065":12,"A066":15,"A067S":16,"A067L":25,"A068S":16,"A068L":25,"B008":3,"B009":4.5,"B010":4.5,"B011":4.5,"B012":3.5,"B013":3.5};   /* 业主 2026-12-02 发的菜单价钱表（不含 SST）；分大中小份按 小-中-大 对。没列在这里的（招牌豆腐 12-15-18-20、茶类、季节价、没在菜单上的菜）保持原样，等业主确认 */
+
+function menuPriceOnce(data){
+  if(!data||data._menuPrice1===1||!Array.isArray(data.dishCosts))return false;
+  if(!data._posDish1||data._posTax1!==1)return false;
+  let n=0,skip=0;
+  data.dishCosts.forEach(dc=>{
+    const mp=dc.pcode&&MENU_PRICES1[dc.pcode];if(!(mp>0))return;
+    const cur=+dc.price||0,want=Math.round(mp*1.06*100)/100;
+    const pos=POS_DISHES1.find(x=>x[0]===dc.pcode)||POS_DISHES2.find(x=>x[0]===dc.pcode),cat=DISH_CATALOG.find(x=>x.code===dc.pcode);
+    const unchanged=(pos&&Math.abs(cur-Math.round(pos[3]*1.06*100)/100)<=0.015)||(cat&&Math.abs(cur-Math.round(cat.price*1.06*100)/100)<=0.015)||Math.abs(cur-want)<=0.015;
+    if(!unchanged){skip++;return;}   /* 业主自己改过价的不动 */
+    if(Math.abs(cur-want)>0.004){dc.price=want;n++;}});
+  data._menuPrice1=1;
+  try{(data.audit=data.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'菜价改成菜单价（业主菜单）',detail:'改了 '+n+' 道；业主自己改过价的 '+skip+' 道没动',old:'',new:''});}catch(e){}
+  return true;
+}
 /* 一次性：mk203 把 21 道沿用旧菜（A001 等）的售价盖成「11 月 POS 平均价」，业主要原来的菜单价 → 只在价格还没被改过时，还原成原本菜品目录里的价 */
 function posPriceRestoreOnce(data){
   if(!data||data._posPriceRestore1===1||!Array.isArray(data.dishCosts))return false;
@@ -2098,7 +2115,7 @@ function ensureCatalogSeed(data,oid){
       if(!data.items.some(i=>i.name===nm)){const md=meta[nm]||{};data.items.push({id:++imax,name:nm,unit:md.uom||'unit',buyUnit:md.uom||'unit',conv:1,qty:0,cost:0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:md.code||''});ch=true;}
     });
   });
-  if(oid!=='ck'){if(applyPosDishes1(data))ch=true;if(posPriceTaxOnce(data))ch=true;if(posPriceRestoreOnce(data))ch=true;if(applyPosDishes2(data))ch=true;if(dishSortAll(data.dishCosts))ch=true;}   /* 新 POS 菜单各分店通用（编号一样）；mk212 起不只 OKR 店 */   /* 菜品按业主指定的顺序排好 */
+  if(oid!=='ck'){if(applyPosDishes1(data))ch=true;if(posPriceTaxOnce(data))ch=true;if(posPriceRestoreOnce(data))ch=true;if(menuPriceOnce(data))ch=true;if(applyPosDishes2(data))ch=true;if(dishSortAll(data.dishCosts))ch=true;}   /* 新 POS 菜单各分店通用（编号一样）；mk212 起不只 OKR 店 */   /* 菜品按业主指定的顺序排好 */
   if(CATALOG_ADD1.outlets.includes(oid)&&data._catAdd1!==1&&typeof meiKey==='function'){applyCatalogAdd1(data,oid,catn,()=>++vmax,()=>++imax);ch=true;}
   return ch;
 }
