@@ -1529,7 +1529,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk220";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk221";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -6462,6 +6462,7 @@ function pgSettings(){
     pAcc&&{k:'acc',t:zh?'账号权限':'Account permissions',d:zh?'管理各岗位可访问的模块':'Manage role access',h:pAcc.body},
     pWl&&{k:'wl',t:strip(pWl.title)||(zh?'员工账号白名单':'Account whitelist'),d:zh?'谁能登录、岗位与分店':'Who can sign in',h:pWl.body},
     pAud&&{k:'aud',t:zh?'员工操作监察':'Activity monitor',d:zh?'跨分店操作记录':'Cross-branch audit',h:pAud.body},
+    oldDataCanDel()&&{k:'old',t:zh?'旧测试资料清理':'Old test data',d:zh?`${monthLabel2(MONTH_FLOOR)} 以前的记录`:'Before start month',h:oldDataPanelHTML()},
     {k:'sto',t:zh?'数据存储与登录':'Storage & login',d:CLOUD?(zh?'云端同步已启用':'Cloud sync on'):(zh?'本地存储模式':'Local mode'),h:stoBody},
   ].filter(Boolean);
   const mobile=window.matchMedia('(max-width:760px)').matches;
@@ -6474,6 +6475,69 @@ function pgSettings(){
   <div class="set-wrap ${mobile&&cur?'on-detail':''}">${mobile&&cur?'':list}${(mobile&&!cur)?'':detail}</div>`;
 }
 
+/* ================= 旧测试资料清理（mk221；只限执行董事/人事经理） ================= */
+const OLD_CATS=[['purchases','进货单','date'],['grn','退货补货','date'],['monthEnd','月末盘点','date'],['wasteLog','报废','date'],['offers','招待赠送','date'],['staffMeals','员工餐','date'],['opexLog','运营开销记录','date'],['transfers','调拨','date'],['staffLoans','借调','date'],['stocktakes','实物盘点','date'],['expiryLots','有效期批次','recv'],['attendance','打卡','date'],['schedule','排班','date'],['leaves','请假','from'],['invScans','拍照识别记录','date']];
+const OLD_MKEYS=[['monthlySales','月销量',1],['opexByMonth','各月开销',1],['monthClose','月结',1],['labourCfg','人工设定',0]];
+const OLD_CC=[['stockByMonth','月初/月末手填数'],['revManual','手填营业额'],['opexLeft','耗材月初剩']];
+let _odSel=null;
+function oldMonthOf(v){const m=String(v||'').slice(0,7);return /^\d{4}-\d{2}$/.test(m)&&m<MONTH_FLOOR?m:null;}
+function oldFinOk(oid){const b=DB[oid];return !!b&&(!b._fin||(FIN_LOADED.has(oid)&&finWriter(oid)));}
+function oldDataScan(){
+  const out={};const add=(m,oid,lab,n)=>{if(!n)return;const o=out[m]=out[m]||{total:0,by:{}};o.total+=n;const b=o.by[oid]=o.by[oid]||{};b[lab]=(b[lab]||0)+n;};
+  for(const o of OUTLETS){const b=DB[o.id];if(!b)continue;
+    for(const[k,lab,f]of OLD_CATS)for(const r of (b[k]||[])){const m=oldMonthOf(r&&r[f]);if(m)add(m,o.id,lab,1);}
+    for(const k of Object.keys(b.tempLogs||{})){const m=oldMonthOf(k);if(m)add(m,o.id,'温度记录',1);}
+    for(const[k,lab]of OLD_MKEYS)for(const mk of Object.keys(b[k]||{})){const m=oldMonthOf(mk);if(m)add(m,o.id,lab,1);}
+    const cc=b.costConfig||{};for(const[k,lab]of OLD_CC)for(const mk of Object.keys(cc[k]||{})){const m=oldMonthOf(mk);if(m)add(m,o.id,lab,1);}
+  }
+  return out;
+}
+function oldDataCanDel(){const r=realRole();return ['owner','hrmgr'].includes(r)&&['owner','hrmgr'].includes(curRole);}
+function odToggle(m,on){_odSel=_odSel||[];_odSel=_odSel.filter(x=>x!==m);if(on)_odSel.push(m);}
+function oldDataPanelHTML(){
+  const sc=oldDataScan();const ms=Object.keys(sc).sort();
+  if(_odSel===null)_odSel=ms.filter(m=>m==='2026-09'||m==='2024-11');
+  _odSel=_odSel.filter(m=>ms.includes(m));
+  const nm=id=>{const o=OUTLETS.find(x=>x.id===id);return o?oEsc(o.name||o.id):id;};
+  const loaded=OUTLETS.filter(o=>DB[o.id]).length;
+  if(!ms.length)return `<div class="card" style="padding:14px;"><b>✅ 没有 ${monthLabel2(MONTH_FLOOR)} 以前的资料</b><div class="mini" style="margin-top:6px;">已检查这部手机载入的 ${loaded} 间店（含中央厨房）。</div></div>`;
+  return `<div class="card" style="padding:14px;">
+    <div class="mini" style="margin-bottom:10px;">下面是 ${monthLabel2(MONTH_FLOOR)} 以前的记录（系统里已经不显示，但还存着）。勾选要删除的月份，按「删除勾选的月份」。删除进货/报废/调拨会照平常删除一样把库存还原；删除前会在每间店留一份备份。已检查 ${loaded} 间店。</div>
+    ${ms.map(m=>{const o=sc[m];return `<details style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;"><summary style="display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="checkbox" ${_odSel.includes(m)?'checked':''} onclick="event.stopPropagation()" onchange="odToggle('${m}',this.checked)"><b>${monthLabel2(m)}</b><span class="mini">共 ${o.total} 条</span>${m>='2026-10'?'<span class="mini" style="color:var(--red,#c0392b);font-weight:700;">可能是真实资料（10月成本报告用到），不要勾</span>':''}</summary>
+      <div class="mini" style="margin-top:6px;">${Object.entries(o.by).map(([oid,b])=>`<div>• <b>${nm(oid)}</b>：${Object.entries(b).map(([l,n])=>l+' '+n).join('、')}</div>`).join('')}</div></details>`;}).join('')}
+    <button class="btn" style="margin-top:6px;background:var(--red,#c0392b);color:#fff;" onclick="oldDataDelete()">删除勾选的月份</button></div>`;
+}
+async function oldDataDelete(){
+  if(!oldDataCanDel())return alert('只有执行董事或人事经理可以删除。');
+  const sel=(_odSel||[]).slice().sort();if(!sel.length)return alert('请先勾选月份。');
+  const sc=oldDataScan();const tot=sel.reduce((s,m)=>s+((sc[m]||{}).total||0),0);
+  if(!confirm(`确定删除 ${sel.map(monthLabel2).join('、')} 的全部资料（共 ${tot} 条，所有分店）？\n进货/报废/调拨会照平常删除一样还原库存。`))return;
+  const isSel=v=>{const m=oldMonthOf(v);return !!m&&sel.includes(m);};
+  const prev=curOutlet;const touched=[],skipped=[];let done=0;
+  try{
+    for(const o of OUTLETS){const b=DB[o.id];if(!b)continue;curOutlet=o.id;
+      const bak={ts:new Date().toISOString(),by:curUser?curUser.email:'',months:sel};let n=0,finBak=null;
+      for(const[k,lab,f]of OLD_CATS){const arr=b[k];if(!Array.isArray(arr))continue;const del=arr.filter(r=>r&&isSel(r[f]));if(!del.length)continue;
+        if(k==='purchases')for(const r of del)unreceivePur(r);
+        if(k==='wasteLog')for(const r of del){invReceive(r.item,r.qty,null);if(+r.pcs>0)fishPcsAdj(r.item,+r.pcs);}
+        if(k==='transfers')for(const r of del){if(r.dir==='in')invUnreceive(r.item,r.qty,0);else invReceive(r.item,r.qty,null);}
+        bak[k]=del;b[k]=arr.filter(r=>!del.includes(r));n+=del.length;}
+      if(b.tempLogs){const ks=Object.keys(b.tempLogs).filter(isSel);if(ks.length){bak.tempLogs={};for(const k of ks){bak.tempLogs[k]=b.tempLogs[k];delete b.tempLogs[k];}n+=ks.length;}}
+      const finKs=[];for(const[k]of OLD_MKEYS)for(const mk of Object.keys(b[k]||{}))if(isSel(mk))finKs.push([b,k,mk]);
+      const cc=b.costConfig||{};for(const[k]of OLD_CC)for(const mk of Object.keys(cc[k]||{}))if(isSel(mk))finKs.push([cc,k,mk]);
+      if(finKs.length){const isFinKey=f=>f[0]===cc||['monthlySales','opexByMonth','monthClose'].includes(f[1]);
+        for(const f of finKs){if(isFinKey(f)&&!oldFinOk(o.id)){skipped.push(o.id);continue;}
+          (finBak=finBak||[]).push({k:f[1],m:f[2],cc:f[0]===cc,v:f[0][f[1]][f[2]]});delete f[0][f[1]][f[2]];n+=1;}}
+      if(finBak){const c2=b.costConfig=b.costConfig||{};c2._oldDataBak=(c2._oldDataBak||[]).concat([{ts:bak.ts,by:bak.by,months:sel,fin:finBak}]).slice(-3);}   /* 营业额/开销的备份放在 costConfig（属于财务资料 erpv2:fin:<店>），不放进整包，免得员工读得到 */
+      if(n){b._oldDataBak=(b._oldDataBak||[]).concat([bak]).slice(-3);
+        auditLog('删除旧测试资料',sel.join(', ')+' · '+n+' 条','','');touched.push(o.id);done+=n;}
+    }
+  }finally{curOutlet=prev;_aggCache=null;}
+  for(const oid of touched)await save(oid);
+  const sk=[...new Set(skipped)];
+  render();
+  alert(`已删除 ${done} 条（${touched.length} 间店）。`+(sk.length?`\n有 ${sk.length} 间店的营业额/开销资料这部手机没载入或没有权限，那部分没删：${sk.join(', ')}`:''));
+}
 /* ================= 弹窗表单 ================= */
 function itemOpts(){return d().items.map(i=>`<option value="${i.name}" data-unit="${i.unit}" data-cost="${i.cost}" data-buy="${i.buyUnit}" data-conv="${i.conv}">${i.name}</option>`).join('');}
 function recipeOpts(){return d().recipes.map(r=>`<option value="${r.name}">${r.name}</option>`).join('');}
