@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk231";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk232";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -1984,7 +1984,7 @@ function dishRedirectRefs(b,from,to){
    ① 早期示范菜单（卤猪脚 Braised Trotter RM22、南乳炸鸡 Fried Chicken RM18、冬菜蒸猪肉 Steamed Pork RM16，以及同一批的 招牌蒸鱼头 Steamed Fish Head、蒸啦啦 Steamed Clams、招牌豆腐 Signature Tofu）
       是假的，并到对应的 POS 菜（引用改过去）；② 五香肉卷＝猪网油肉卷；琵琶鸭（整只）＝琵琶鸭（大）；纪子当归菜园鸡（整只）＝纪子当归蒸菜园鸡（大）；
       啤酒(Tiger)＝Lao Hu；黑啤酒(Guinness)＝Huang Mao；③ 蒸五花肉（PAPA 报表来的）删掉。只做一次（_dishMerge3），被删的菜备份进 _dishMergeBak。 */
-const DEMO_DISH_NAMES={"招牌蒸鱼头 Steamed Fish Head":'A001',"蒸啦啦 Steamed Clams":'A018S',"卤猪脚 Braised Trotter":'A031S',"南乳炸鸡 Fried Chicken":'A040S',"招牌豆腐 Signature Tofu":'A057',"冬菜蒸猪肉 Steamed Pork":'A035S'};
+const DEMO_DISH_NAMES={"卤猪脚 Braised Trotter":'A031S',"南乳炸鸡 Fried Chicken":'A040S',"冬菜蒸猪肉 Steamed Pork":'A035S'};   /* 只做业主点名的三道；同一批的 招牌蒸鱼头/蒸啦啦/招牌豆腐 示范菜等业主确认 */
 function dishMerge3Once(oid){
   if(!oid||oid==='ck'||oid==='all')return false;const b=DB[oid];if(!b||b._dishMerge3===1||!Array.isArray(b.dishCosts)||!b._posDish1)return false;
   if(b._fin&&!(FIN_LOADED.has(oid)&&finWriter(oid)))return false;
@@ -2006,11 +2006,15 @@ function dishMerge3Once(oid){
   /* 名字修正：四大天王多了个「4」、100号 的英文被拆开 */
   L.forEach(x=>{const m=/^四大天王 \((大|中|小)\) 4$/.exec(x.cn||'');if(m){x.cn='四大天王 ('+m[1]+')';x.en='4 '+String(x.en||'').replace(/^4\s*/,'');}
     if(x.pcode==='B013'&&x.cn==='100号 100'){x.cn='100号';x.en='100 Plus';}});
-  /* ③ 蒸五花肉：删掉（引用一起删） */
-  L.filter(x=>x.src==='pos'&&!x.pcode&&x.cn==='蒸五花肉').forEach(x=>{redir[x.id]=0;dishRedirectRefs(b,x.id,0);rm.add(x.id);nD++;});
+  /* ③ 蒸五花肉：删掉——但如果已经有月度销量（例如 PAPA 11 月报表导入过）就不删，免得改到 11 月的数字 */
+  let nKeep=0;
+  L.filter(x=>x.src==='pos'&&!x.pcode&&x.cn==='蒸五花肉').forEach(x=>{
+    const used=Object.values(b.monthlySales||{}).some(arr=>Array.isArray(arr)&&arr.some(r=>+r.dishId===x.id&&(+r.qty||0)>0));
+    if(used){nKeep++;return;}
+    redir[x.id]=0;dishRedirectRefs(b,x.id,0);rm.add(x.id);nD++;});
   b._dishMergeBak=(b._dishMergeBak||[]).concat(L.filter(dc=>rm.has(dc.id)).map(dc=>({id:dc.id,code:dc.code,cn:dc.cn,en:dc.en,price:dc.price,ing:dc.ing||[],to:redir[dc.id]||0})));
   b.dishCosts=L.filter(dc=>!rm.has(dc.id));b._dishMerge3=1;
-  try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'菜品库清理（业主指定）',detail:'第三轮：合并重复/示范菜 '+nM+' 条；删除 蒸五花肉 '+nD+' 条；改名 猪网油肉卷（五香肉卷）、琵琶鸭/纪子当归鸡 (大--整只)、啤酒 Lao Hu、黑啤酒 Huang Mao',old:'',new:''});}catch(e){}
+  try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'菜品库清理（业主指定）',detail:'第三轮：合并重复/示范菜 '+nM+' 条；删除 蒸五花肉 '+nD+' 条'+(nKeep?'（有销量没删 '+nKeep+' 条）':'')+'；改名 猪网油肉卷（五香肉卷）、琵琶鸭/纪子当归鸡 (大--整只)、啤酒 Lao Hu、黑啤酒 Huang Mao',old:'',new:''});}catch(e){}
   return true;
 }
 function dishMerge2Once(oid){return dishMergeRun(oid,'_dishMerge2',dishNameKey2,'第二轮：写法不同的同一道菜');}
@@ -4646,7 +4650,7 @@ async function doImportDish(){
   const targets=all?OUTLETS.map(o=>o.id):[curOutlet];const who=curUser?(curUser.name+" ("+curUser.email+")"):ROLES[curRole].name;
   let tot=0;
   for(const oid of targets){const db=DB[oid];if(!db)continue;db.dishCosts=db.dishCosts||[];let added=0;let nid=Math.max(0,...db.dishCosts.map(x=>x.id||0));
-    const _nks=new Set(db.dishCosts.map(dishNameKey2));DISH_CATALOG.forEach(x=>{if(db.dishCosts.some(y=>(y.code&&y.code===x.code&&!y.pcode)||(y.cn&&y.cn===x.cn))||_nks.has(dishNameKey2(x))||/合计|total/i.test((x.code||'')+(x.cn||'')))return;nid++;db.dishCosts.push({id:nid,code:x.code,cn:x.cn,en:x.en,price:x.price,ing:(x.ing||[]).map(i=>({...i}))});added++;});
+    const _nks=new Set(db.dishCosts.map(dishNameKey2));const _bak=db._dishMergeBak||[];const _bkc=new Set(_bak.map(z=>z.code).filter(Boolean)),_bkn=new Set(_bak.map(dishNameKey2));DISH_CATALOG.forEach(x=>{if(db.dishCosts.some(y=>(y.code&&y.code===x.code&&!y.pcode)||(y.cn&&y.cn===x.cn))||_nks.has(dishNameKey2(x))||_bkc.has(x.code)||_bkn.has(dishNameKey2(x))||/合计|total/i.test((x.code||'')+(x.cn||'')))return;nid++;db.dishCosts.push({id:nid,code:x.code,cn:x.cn,en:x.en,price:x.price,ing:(x.ing||[]).map(i=>({...i}))});added++;});
     if(added){db.audit=db.audit||[];db.audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:curRole,act:"导入菜品成本表",detail:added+(zh?" 道菜":" dishes"),old:"",new:""});await save(oid);tot+=added;}
   }
   _aggCache=null;closeM();render();alert(zh?`已导入 ${tot} 道菜（重复已跳过）。`:`Imported ${tot} dishes.`);
