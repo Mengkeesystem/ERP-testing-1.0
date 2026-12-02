@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk232";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk233";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2008,13 +2008,30 @@ function dishMerge3Once(oid){
     if(x.pcode==='B013'&&x.cn==='100号 100'){x.cn='100号';x.en='100 Plus';}});
   /* ③ 蒸五花肉：删掉——但如果已经有月度销量（例如 PAPA 11 月报表导入过）就不删，免得改到 11 月的数字 */
   let nKeep=0;
-  L.filter(x=>x.src==='pos'&&!x.pcode&&x.cn==='蒸五花肉').forEach(x=>{
+  L.filter(x=>false&&x.src==='pos'&&!x.pcode&&x.cn==='蒸五花肉').forEach(x=>{   /* mk233：停用——业主查到它是 PAPA 的真菜「芋头扣肉」，不删了 */
     const used=Object.values(b.monthlySales||{}).some(arr=>Array.isArray(arr)&&arr.some(r=>+r.dishId===x.id&&(+r.qty||0)>0));
     if(used){nKeep++;return;}
     redir[x.id]=0;dishRedirectRefs(b,x.id,0);rm.add(x.id);nD++;});
   b._dishMergeBak=(b._dishMergeBak||[]).concat(L.filter(dc=>rm.has(dc.id)).map(dc=>({id:dc.id,code:dc.code,cn:dc.cn,en:dc.en,price:dc.price,ing:dc.ing||[],to:redir[dc.id]||0})));
   b.dishCosts=L.filter(dc=>!rm.has(dc.id));b._dishMerge3=1;
   try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'菜品库清理（业主指定）',detail:'第三轮：合并重复/示范菜 '+nM+' 条；删除 蒸五花肉 '+nD+' 条'+(nKeep?'（有销量没删 '+nKeep+' 条）':'')+'；改名 猪网油肉卷（五香肉卷）、琵琶鸭/纪子当归鸡 (大--整只)、啤酒 Lao Hu、黑啤酒 Huang Mao',old:'',new:''});}catch(e){}
+  return true;
+}
+/* ===== mk233 第四轮（业主 2026-12-02：「同一批示范菜，如果有重复就合并」）=====
+   示范菜 招牌蒸鱼头 Steamed Fish Head→A001、蒸啦啦 Steamed Clams→A018S、招牌豆腐 Signature Tofu→A057（名字完全一样才算）；
+   POS 来的「蒸五花肉」其实是「芋头扣肉」（PAPA 报表作废明细里写 芋头扣肉 Steamed Pork Bell…），改名（英文名不变，POS 导入照样对得上）。 */
+const DEMO_DISH_NAMES2={"招牌蒸鱼头 Steamed Fish Head":'A001',"蒸啦啦 Steamed Clams":'A018S',"招牌豆腐 Signature Tofu":'A057'};
+function dishMerge4Once(oid){
+  if(!oid||oid==='ck'||oid==='all')return false;const b=DB[oid];if(!b||b._dishMerge4===1||!Array.isArray(b.dishCosts)||!b._posDish1)return false;
+  if(b._fin&&!(FIN_LOADED.has(oid)&&finWriter(oid)))return false;
+  const L=b.dishCosts;const rm=new Set(),redir={};let nM=0,nR=0;
+  L.forEach(x=>{const to=!x.pcode&&DEMO_DISH_NAMES2[x.cn];const keep=to&&L.find(y=>y.pcode===to);if(!keep||rm.has(x.id))return;
+    if(!(keep.ing||[]).length&&(x.ing||[]).length)keep.ing=JSON.parse(JSON.stringify(x.ing));
+    redir[x.id]=keep.id;dishRedirectRefs(b,x.id,keep.id);rm.add(x.id);nM++;});
+  L.forEach(x=>{if(!x.pcode&&x.src==='pos'&&x.cn==='蒸五花肉'){x.cn='芋头扣肉';nR++;}});
+  b._dishMergeBak=(b._dishMergeBak||[]).concat(L.filter(dc=>rm.has(dc.id)).map(dc=>({id:dc.id,code:dc.code,cn:dc.cn,en:dc.en,price:dc.price,ing:dc.ing||[],to:redir[dc.id]||0})));
+  b.dishCosts=L.filter(dc=>!rm.has(dc.id));b._dishMerge4=1;
+  try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'菜品库清理（业主指定）',detail:'第四轮：示范菜并进 POS 菜 '+nM+' 条；蒸五花肉改名芋头扣肉 '+nR+' 条',old:'',new:''});}catch(e){}
   return true;
 }
 function dishMerge2Once(oid){return dishMergeRun(oid,'_dishMerge2',dishNameKey2,'第二轮：写法不同的同一道菜');}
@@ -2041,7 +2058,7 @@ function dishMergeRun(oid,flag,nk,label){
   return true;
 }
 /* ===== PAPA 店 11 月报表里多出来的菜（OKR 没有）：mk212，所有分店通用，价格＝PAPA 11 月平均售价（不含 SST）×1.06 ===== */
-const POS_DISHES2=[['A030C','咖喱老虎虾','Curry Tiger Prawn',70],['A030K','金香大头虾','Kam Heong Prawn',60],['A075S','豆腐蒸肉碎 (小)','Beancurd w Minced Pork (S)',15.33],['A071S','乃白 (小)','Nai Bak (S)',12],['701B','乃白 (大)','Nai Bak (B)',15],['A077L','四季豆 (大)','French Beans (L)',20],['A077S','四季豆 (小)','French Beans (S)',15],['SB01','招牌蒸石斑鱼头','Signature Steam Grouper Fish Head',29],['Y04','矿泉水','Mineral Water',2],['A067','老黄瓜炖瘦肉','Chinese Melon Soup',8],['A068','西洋菜汤炖瘦肉','Watercress Soup',8],['','姜鸭 (中)','Ginger Duck(M)',35],['','姜鸭 (小)','Ginger Duck(S)',25]];
+const POS_DISHES2=[['A030C','咖喱老虎虾','Curry Tiger Prawn',70],['A030K','金香大头虾','Kam Heong Prawn',60],['A075S','豆腐蒸肉碎 (小)','Beancurd w Minced Pork (S)',15.33],['A071S','乃白 (小)','Nai Bak (S)',12],['701B','乃白 (大)','Nai Bak (B)',15],['A077L','四季豆 (大)','French Beans (L)',20],['A077S','四季豆 (小)','French Beans (S)',15],['SB01','招牌蒸石斑鱼头','Signature Steam Grouper Fish Head',29],['Y04','矿泉水','Mineral Water',2],['A067','老黄瓜炖瘦肉','Chinese Melon Soup',8],['A068','西洋菜汤炖瘦肉','Watercress Soup',8],['','姜鸭 (中)','Ginger Duck(M)',35],['','姜鸭 (小)','Ginger Duck(S)',25],['','芋头扣肉','Steamed Pork Belly with T',35]];
 function applyPosDishes2(data){
   if(!data||data._posDish2===1||!data._posDish1)return false;data.dishCosts=Array.isArray(data.dishCosts)?data.dishCosts:[];const L=data.dishCosts;
   let nid=Math.max(0,...L.map(x=>+x.id||0)),n=0;
@@ -2639,7 +2656,7 @@ async function loadDB(){
   const [res,ckCh,xrOk,piiRes]=await Promise.all([Promise.all(mine.map(o=>attachPayroll(o.id).catch(()=>false))),loadCkOrder().catch(()=>false),loadXreqs().catch(()=>false),Promise.all(mine.map(o=>attachPii(o.id).catch(()=>false).then(async r=>{const r2=await attachFin(o.id).catch(()=>false);return r||r2;})))]);
   await pOrders;
   mine.forEach((o,i)=>{if(res[i]||piiRes[i])dirty.add(o.id);});
-  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id);if(m1||m2||m3){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}}catch(e){}});
+  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id);if(m1||m2||m3||m4){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}}catch(e){}});
   if(ckCh)dirty.add('ck');
   if(xrOk){mine.forEach(o=>{if(applyApprovedFor(o.id))dirty.add(o.id);});}
   for(const id of dirty){try{await save(id);}catch(e){}}
@@ -2687,7 +2704,7 @@ async function reloadOutlet(oid,force){
   const q=_cloudWrites['erpv2:'+oid];if(q&&(q.running||q.pending!=null))return false;   // 有没存完的改动：别拿旧的盖掉它
   if(!force&&_reloadAt[oid]&&Date.now()-_reloadAt[oid]<20000)return false;
   try{const r=await Store.get('erpv2:'+oid);if(r){const sg=_sigOf(r.value);const same=_rawSig[oid]===sg;
-    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid);if(m1||m2||m3){dishSortAll(DB[oid].dishCosts);ch=true;}}if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
+    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid);if(m1||m2||m3||m4){dishSortAll(DB[oid].dishCosts);ch=true;}}if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
     _rawSig[oid]=sg;_reloadAt[oid]=Date.now();return !same;}}catch(e){}
   return false;
 }
