@@ -1466,7 +1466,7 @@ function trBuild(){
   if(UILANG!=='vi'&&UILANG!=='my')return;
   const ix=UILANG==='vi'?1:2,map={},phr=[];
   const tpl=[];
-  (window.I18N_ROWS||[]).forEach(r=>{const v=r[ix];if(!v)return;if(r[0].indexOf('{}')>=0){tpl.push([r[0],v]);return;}map[r[0]]=v;if(r[0].length>=3)phr.push(r[0]);});
+  (window.I18N_ROWS||[]).forEach(r=>{if(!Array.isArray(r)||typeof r[0]!=='string')return;   /* mk238：词典里坏掉的一行跳过，不能让整个 App 白屏 */const v=r[ix];if(!v)return;if(r[0].indexOf('{}')>=0){tpl.push([r[0],v]);return;}map[r[0]]=v;if(r[0].length>=3)phr.push(r[0]);});
   // 带「{}」的词条＝模板：{} 可以是数字/金额/日期等任意内容，整句匹配
   tpl.sort((a,b)=>b[0].replace(/\{\}/g,'').length-a[0].replace(/\{\}/g,'').length);
   TR.tpl=tpl.map(([k,v])=>[new RegExp('^'+k.split('{}').map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('(.+?)')+'$'),v]);
@@ -1513,7 +1513,7 @@ function openLangPicker(){
 }
 (function(){
   if(UILANG!=='vi'&&UILANG!=='my')return;
-  trBuild();document.documentElement.lang=UILANG==='vi'?'vi':'my';
+  try{trBuild();}catch(e){console.error('i18n',e);return;}   /* mk238：翻译出错就退回中文，不能白屏 */document.documentElement.lang=UILANG==='vi'?'vi':'my';
   const _al=window.alert.bind(window),_co=window.confirm.bind(window),_pr=window.prompt.bind(window);
   window.alert=m=>_al(trText(String(m)));window.confirm=m=>_co(trText(String(m)));window.prompt=(m,dv)=>_pr(trText(String(m)),dv);
   let q=new Set(),tm=0;
@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk237";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk238";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
