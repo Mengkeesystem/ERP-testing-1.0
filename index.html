@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk235";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk236";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2127,6 +2127,17 @@ function dcPrice(dc){const v=+(dc&&dc.price)||0;return (dc&&(dc.pcode||dc.tax)&&
 function dcPriceStore(dc,v){v=+v||0;return (dc&&(dc.pcode||dc.tax)&&v>0)?Math.round(v*1.06*100)/100:v;}
 const MENU_PRICES1={"A001":35,"A002":38,"A003":35,"A004":38,"A005":40,"A082":38,"A006A":48,"A006B":50,"A006C":55,"A007A":51,"A007B":53,"A007C":58,"A008A":48,"A008B":50,"A008C":55,"A009":55,"A010A":48,"A010B":50,"A010C":55,"A011A":51,"A011B":53,"A011C":58,"A012A":51,"A012B":53,"A012C":58,"A013":60,"A083A":48,"A083C":55,"C001":58,"C003":88,"M001A":48,"M001B":55,"M005A":48,"M005B":55,"M007A":48,"M007B":55,"A017QA":60,"A017QB":65,"A017ZA":60,"A017ZB":65,"A018S":22,"A018L":32,"A019S":25,"A019L":35,"A021":35,"A022":35,"A023S":30,"A023L":40,"A024S":30,"A024L":40,"A025S":30,"A025L":40,"A028":60,"A029":60,"A030":60,"A031S":20,"A031M":30,"A031L":40,"A074":12,"A033S":20,"A033M":30,"A033L":40,"A034S":20,"A034M":30,"A034L":40,"A035S":18,"A035M":25,"A035L":32,"A036S":20,"A036M":30,"A036L":40,"A037S":20,"A037M":30,"A037L":40,"A038S":25,"A038L":40,"A039S":40,"A039L":80,"A040S":18,"A040M":28,"A040L":38,"A041S":28,"A041B":48,"A042A":5,"A042B":20,"A043S":40,"A043L":80,"A044S":13,"A044L":18,"A045S":13,"A045L":18,"A046S":13,"A046L":18,"A048S":13,"A048L":18,"A049S":13,"A049L":18,"A053S":13,"A053L":18,"A054":13,"A055S":15,"A055M":18,"A055L":23,"A056":18,"A058":10,"A076S":18,"A076B":25,"A059":2,"A060":8,"A061":12,"A062":13,"A063":15,"A064":12,"A065":12,"A066":15,"A067S":16,"A067L":25,"A068S":16,"A068L":25,"B008":3,"B009":4.5,"B010":4.5,"B011":4.5,"B012":3.5,"B013":3.5};   /* 业主 2026-12-02 发的菜单价钱表（不含 SST）；分大中小份按 小-中-大 对。没列在这里的（招牌豆腐 12-15-18-20、茶类、季节价、没在菜单上的菜）保持原样，等业主确认 */
 
+/* mk236：茶（香片 B001、普洱 B002）系统里是「每位 RM3」，但 POS 是按壶记：一壶的价＋每多一个人 +RM1，所以每壶金额不固定。
+   改成 OKR 11 月「平均每壶」价（POS_DISHES1 的价）；只改还是系统原来填的 3（目录价×1.06），业主改过的不动。B004–B007 本来就是平均每壶价。 */
+function teaPriceOnce(data){
+  if(!data||data._teaPrice1===1||!Array.isArray(data.dishCosts)||!data._posDish1||data._posTax1!==1)return false;
+  const r2=v=>Math.round(v*100)/100;let n=0;
+  ['B001','B002'].forEach(code=>{const dc=data.dishCosts.find(x=>x.pcode===code);const pos=POS_DISHES1.find(x=>x[0]===code),cat=DISH_CATALOG.find(x=>x.code===code);
+    if(!dc||!pos||!cat)return;if(Math.abs((+dc.price||0)-r2(cat.price*1.06))>0.015)return;dc.price=r2(pos[3]*1.06);n++;});
+  data._teaPrice1=1;
+  if(n)try{(data.audit=data.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'茶价改成平均每壶价',detail:'香片/普洱 '+n+' 道：每位 RM3 → 11 月平均每壶价（一壶价＋每多一人 RM1，每壶不固定）',old:'',new:''});}catch(e){}
+  return true;
+}
 function menuPriceOnce(data){
   if(!data||data._menuPrice1===1||!Array.isArray(data.dishCosts))return false;
   if(!data._posDish1||data._posTax1!==1)return false;
@@ -2231,7 +2242,7 @@ function ensureCatalogSeed(data,oid){
       if(!data.items.some(i=>i.name===nm)){const md=meta[nm]||{};data.items.push({id:++imax,name:nm,unit:md.uom||'unit',buyUnit:md.uom||'unit',conv:1,qty:0,cost:0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:md.code||''});ch=true;}
     });
   });
-  if(oid!=='ck'){if(applyPosDishes1(data))ch=true;if(posPriceTaxOnce(data))ch=true;if(posPriceRestoreOnce(data))ch=true;if(menuPriceOnce(data))ch=true;if(applyPosDishes2(data))ch=true;if(dishSortAll(data.dishCosts))ch=true;}   /* 新 POS 菜单各分店通用（编号一样）；mk212 起不只 OKR 店 */   /* 菜品按业主指定的顺序排好 */
+  if(oid!=='ck'){if(applyPosDishes1(data))ch=true;if(posPriceTaxOnce(data))ch=true;if(posPriceRestoreOnce(data))ch=true;if(menuPriceOnce(data))ch=true;if(teaPriceOnce(data))ch=true;if(applyPosDishes2(data))ch=true;if(dishSortAll(data.dishCosts))ch=true;}   /* 新 POS 菜单各分店通用（编号一样）；mk212 起不只 OKR 店 */   /* 菜品按业主指定的顺序排好 */
   if(CATALOG_ADD1.outlets.includes(oid)&&data._catAdd1!==1&&typeof meiKey==='function'){applyCatalogAdd1(data,oid,catn,()=>++vmax,()=>++imax);ch=true;}
   return ch;
 }
@@ -3122,6 +3133,12 @@ function outletRevenue(id){const b=DB[id];if(!b)return 0;
   if(!ms.length)return 0;
   return ms.reduce((q,s)=>{const dc=(b.dishCosts||[]).find(x=>x.id===s.dishId);return q+(dc?(+dc.price||0)*(+s.qty||0):0);},0);}
 function revenueSrc(){return revManualNet(costMonth)>0?'manual':(monthSales(costMonth).length?'pos':'none');}
+/* mk236：每间店有没有收 SST（业主：没收的就跟着没有）。PAPA（b2）不收，其他店默认收；运营经理以上在利润大盘「SST」卡片可改（d().sst）。
+   只影响显示（含税数、SST 代收）；净营业额算法不变：菜价存「菜单价×1.06」，÷1.06 就是菜单价×份数＝实收（不收 SST 的店也对）。 */
+function hasSST(oid){oid=oid||curOutlet;const b=DB[oid];if(b&&typeof b.sst==='boolean')return b.sst;return oid!=='b2';}
+async function toggleSST(){if(!canEditTarget()||isAgg())return;const on=hasSST();const nm=(OUTLETS.find(o=>o.id===curOutlet)||{}).name||curOutlet;
+  if(!confirm(on?`把「${nm}」设成「不收 SST」？\n利润大盘不再显示含税数和 SST 代收（净营业额不变）。`:`把「${nm}」设成「有收 SST 6%」？`))return;
+  d().sst=!on;auditLog("设定是否收 SST",nm,on?"收 SST":"不收",on?"不收":"收 SST");await save();render();}
 function calcRevenue(){ // 含税营业额：当月 POS 导入的销量 × 菜价（和月度核算同一个数）；没导入就用手填的净营业额×1.06；都没有＝0
   const man=revManualNet(costMonth);if(man>0)return man*1.06;   /* mk223：手填的 NET SALES 优先（已扣整单折扣、作废、取消单，比每道菜加总准） */
   return monthSales(costMonth).length?monthlyPnL(costMonth).rev:0;
@@ -3612,7 +3629,7 @@ function dashDays(){   // 折算用的天数：当月＝到今天为止的天数
 function calcFin(){
   const x=d();const dd=dashDays();const mult=dashRange==="day"?1/dd:dashRange==="week"?7/dd:1;   // 日均/每周＝当月数字按「实际天数」折算（当月＝已过天数；以前固定按 30 天）
   const gross=calcRevenue()*mult;            // ← 由销量×菜价（未来=POS）
-  const net=gross/1.06, sst=gross-net;       // 剥离 6% SST
+  const net=gross/1.06, sst=hasSST()?gross-net:0;       // 剥离 6% SST（不收 SST 的店＝0）
   const cogs=calcCOGS()*mult;                // ← 真实食材成本（销量×BOM）
   const grossProfit=net-cogs;
   // 报废/招待：用「报废损耗」「招待赠送」当月记录，只显示；已经包含在「实耗法」食材成本里（月初库存＋进货－月末库存），不再另外扣，免得重复扣
@@ -3675,29 +3692,29 @@ function pgDash(){
   </div>
   <div class="seg mtabs" style="margin:6px 0 12px;">${availMonths().map(mm=>`<button class="${mm===costMonth?'active':''}" onclick="setCostMonth('${mm}')">${monthLabel2(mm)}${monthLocked(mm)?' 🔒':''}</button>`).join('')}</div>
   <div class="grid g4">
-    <div class="kpi"><div class="k">${LANG==="zh"?"净营业额 (剥离SST)":"Net Sales"}</div><div class="v sm pos">${money(f.net)}</div><div class="s mini">${LANG==="zh"?"含税":"Incl."} ${money(f.gross)}</div><div class="mini" style="margin-top:3px;opacity:.8;">${(()=>{const s=revenueSrc();return LANG==="zh"?(s==='pos'?`来自 POS 导入的${monthLabel2(costMonth)}销量`:s==='manual'?`${monthLabel2(costMonth)}手填的净营业额（导入 POS 销量后会改用 POS）`:`${monthLabel2(costMonth)}还没有营业额（导入 POS 销量，或在下面「食材成本」里手填净营业额）`):'';})()}</div></div>
+    <div class="kpi"><div class="k">${LANG==="zh"?(hasSST()?"净营业额 (剥离SST)":"净营业额"):"Net Sales"}</div><div class="v sm pos">${money(f.net)}</div>${hasSST()?`<div class="s mini">${LANG==="zh"?"含税":"Incl."} ${money(f.gross)}</div>`:`<div class="s mini">${LANG==="zh"?"这间店不收 SST":"No SST"}</div>`}<div class="mini" style="margin-top:3px;opacity:.8;">${(()=>{const s=revenueSrc();return LANG==="zh"?(s==='pos'?`来自 POS 导入的${monthLabel2(costMonth)}销量`:s==='manual'?`${monthLabel2(costMonth)}手填的净营业额（导入 POS 销量后会改用 POS）`:`${monthLabel2(costMonth)}还没有营业额（导入 POS 销量，或在下面「食材成本」里手填净营业额）`):'';})()}</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"毛利润":"Gross Profit"}</div><div class="v sm">${money(f.grossProfit)}</div><div class="s mini">${LANG==="zh"?"成本率":"Food%"} ${f.foodPct.toFixed(1)}%</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"净利润":"Net Profit"}</div><div class="v sm ${f.netProfit>=0?'pos':'neg'}">${money(f.netProfit)}</div><div class="s ${f.netProfit>=0?'pos':'neg'}">${LANG==="zh"?"净利率":"Margin"} ${f.netPct.toFixed(1)}%</div><div class="mini" style="margin-top:4px;">${LANG==="zh"?`毛利 ${money(f.grossProfit)} − 开销 ${money(f.opex)}`:''}</div></div>
-    <div class="kpi"><div class="k">${LANG==="zh"?"SST 6% 代收":"SST 6%"}</div><div class="v sm warnc">${money(f.sst)}</div><div class="s mini">${LANG==="zh"?"需另存缴税":"Set aside"}</div></div>
+    <div class="kpi"><div class="k">${LANG==="zh"?"SST 6% 代收":"SST 6%"}</div>${hasSST()?`<div class="v sm warnc">${money(f.sst)}</div><div class="s mini">${LANG==="zh"?"需另存缴税":"Set aside"}</div>`:`<div class="v sm">RM 0.00</div><div class="s mini">${LANG==="zh"?"这间店不收 SST":"No SST"}</div>`}${canEditTarget()&&!isAgg()?`<div class="mini" style="margin-top:4px;"><a href="javascript:void 0" onclick="toggleSST()">${LANG==="zh"?(hasSST()?"改成不收 SST":"改成有收 SST"):"Change"}</a></div>`:''}</div>
   </div>
 
   ${dashCostHTML()}
   ${trendChartHTML()}
-  ${(function(){const mp=monthlyPnL(costMonth);if(!(mp.rev||mp.cogs))return '';const cpc=mp.foodPct<28?'#0891B2':(mp.foodPct<=35?'var(--green)':'var(--red)');return `
+  ${(function(){const mp=monthlyPnL(costMonth);if(!(mp.rev||mp.cogs))return '';const cpc=mp.foodPctN<28?'#0891B2':(mp.foodPctN<=35?'var(--green)':'var(--red)');return `
   <h2 class="h">📅 ${LANG==="zh"?"月度核算":"Monthly Costing"} <span class="tag">${monthLabel2(costMonth)}${monthLocked(costMonth)?' 🔒':''}</span></h2>
   <div class="pl">
-    <div class="row"><span>${LANG==="zh"?"月营收":"Revenue"}</span><b>${money(mp.rev)}</b></div>
-    <div class="row ind"><span>− ${LANG==="zh"?"食材成本(当月均价)":"COGS (monthly avg)"}</span><span class="r-neg">${money(mp.cogs)}</span></div>
-    <div class="row"><span>= ${LANG==="zh"?"食材毛利":"Gross"}</span><b>${money(mp.gp)}</b></div>
-    <div class="row ind"><span>− ${LANG==="zh"?"运营开销 OpEx":"OpEx"}</span><span class="r-neg">${money(mp.opex)}</span></div>
-    <div class="row tot"><span>= ${LANG==="zh"?"月净利 Net":"Net"}</span><span class="${mp.net>=0?'pos':'r-neg'}">${money(mp.net)}</span></div>
-    <div class="row"><span>${LANG==="zh"?"成本率 / 毛利率 / 净利率":"Food/GM/Net%"}</span><b style="color:${cpc}">${mp.foodPct.toFixed(1)}% / ${mp.margin.toFixed(1)}% / ${mp.netPct.toFixed(1)}%</b></div>
+    <div class="row"><span>${LANG==="zh"?"月营收（POS 每道菜加总，不含 SST）":"Revenue (ex-SST)"}</span><b>${money(mp.netRev)}</b></div>
+    <div class="row ind"><span>− ${LANG==="zh"?`理论食材成本（只含已设成本的菜，占 ${mp.cover.toFixed(0)}%）`:"Theoretical COGS"}</span><span class="r-neg">${money(mp.cogs)}</span></div>
+    <div class="row"><span>= ${LANG==="zh"?"理论毛利":"Theoretical gross"}</span><b>${money(mp.gpN)}</b></div>
+    ${mp.nNoCost?`<div class="row"><span class="mini">${LANG==="zh"?`还有 ${mp.nNoCost} 道有销量的菜没设配方成本，理论成本率/净利暂不显示；真实数字看上面的食材成本和净利润`:''}</span></div>`:`<div class="row ind"><span>− ${LANG==="zh"?"运营开销 OpEx":"OpEx"}</span><span class="r-neg">${money(mp.opex)}</span></div>
+    <div class="row tot"><span>= ${LANG==="zh"?"月净利 Net":"Net"}</span><span class="${mp.netN>=0?'pos':'r-neg'}">${money(mp.netN)}</span></div>
+    <div class="row"><span>${LANG==="zh"?"理论成本率 / 毛利率":"Food/GM%"}</span><b style="color:${cpc}">${mp.foodPctN.toFixed(1)}% / ${mp.marginN.toFixed(1)}%</b></div>`}
   </div>
   <button class="btn ghost block sm" style="margin:8px 0 4px;" onclick="nav('monthly')">📅 ${LANG==="zh"?"打开月度核算":"Open Monthly Costing"}</button>`;})()}
   <h2 class="h">📋 ${LANG==="zh"?"损益表":"P&L Statement"} <span class="tag">${rangeLabel[dashRange]||""}</span></h2>
   <div class="pl">
-    <div class="row"><span>${LANG==="zh"?"POS 含税营业额":"POS Gross Sales"}</span><b>${money(f.gross)}</b></div>
-    <div class="row ind"><span>− SST 6%</span><span class="r-neg">${money(f.sst)}</span></div>
+    ${hasSST()?`<div class="row"><span>${LANG==="zh"?"POS 含税营业额":"POS Gross Sales"}</span><b>${money(f.gross)}</b></div>
+    <div class="row ind"><span>− SST 6%</span><span class="r-neg">${money(f.sst)}</span></div>`:''}
     <div class="row"><span>${LANG==="zh"?"净营业额":"Net Sales"}</span><b>${money(f.net)}</b></div>
     <div class="row ind"><span>− ${LANG==="zh"?"食材成本 COGS":"COGS"}</span><span class="r-neg">${money(f.cogs)}</span></div>
     <div class="row"><span>= ${LANG==="zh"?"毛利润":"Gross Profit"}</span><b>${money(f.grossProfit)}</b></div>
@@ -4224,10 +4241,13 @@ function dishCostForMonth(dc,month){ // 菜品当月成本=Σ(关联原料 当�
 }
 function monthSales(month){return (d().monthlySales||{})[month]||[];}
 function monthlyPnL(month){ // 月度损益（当月菜品成本×当月销量）
-  const dishes=d().dishCosts||[];const ms=monthSales(month);let rev=0,cogs=0;
-  ms.forEach(s=>{const dc=dishes.find(x=>x.id===s.dishId);if(!dc)return;const q=+s.qty||0;rev+=(+dc.price||0)*q;cogs+=dishCostForMonth(dc,month)*q;});
+  const dishes=d().dishCosts||[];const ms=monthSales(month);let rev=0,cogs=0,revC=0;const noCost=new Set();
+  ms.forEach(s=>{const dc=dishes.find(x=>x.id===s.dishId);if(!dc)return;const q=+s.qty||0;const uc=dishCostForMonth(dc,month);rev+=(+dc.price||0)*q;cogs+=uc*q;if(uc>0)revC+=(+dc.price||0)*q;else if(q>0&&(+dc.price||0)>0)noCost.add(dc.id);});
   const gp=rev-cogs;const mc=(d().monthClose||{})[month];const opex=(mc&&mc.locked&&mc.opex!=null)?mc.opex:opexTotal(month);const net=gp-opex;
-  return {rev,cogs,gp,opex,net,margin:rev?gp/rev*100:0,foodPct:rev?cogs/rev*100:0,netPct:rev?net/rev*100:0,orders:ms.reduce((a,s)=>a+(+s.qty||0),0)};
+  /* mk236：rev 仍是「含 SST」口径（calcRevenue 等在用）；下面 *N 是不含 SST 口径，给月度核算/图表显示用；cogs 是理论成本（只含已设配方成本的菜） */
+  const netRev=rev/1.06,gpN=netRev-cogs,netN=gpN-opex;
+  return {rev,cogs,gp,opex,net,margin:rev?gp/rev*100:0,foodPct:rev?cogs/rev*100:0,netPct:rev?net/rev*100:0,orders:ms.reduce((a,s)=>a+(+s.qty||0),0),
+    netRev,gpN,netN,foodPctN:netRev?cogs/netRev*100:0,marginN:netRev?gpN/netRev*100:0,nNoCost:noCost.size,cover:rev?revC/rev*100:0};
 }
 async function lockMonth(month){
   if(!confirm(LANG==="zh"?`锁定 ${monthLabel2(month)} 的月度成本？锁定后该月原料均价与菜品成本归档固定，历史查询恒用此值，绝不串月。`:`Lock ${month}?`))return;
@@ -4736,11 +4756,11 @@ function pgMonthlyBody(){
   const sales=monthSales(m);
   const cpCol=(pct)=>pct<28?'#0891B2':(pct<=35?'var(--green)':'var(--red)');
   // 销售明细
-  const salesRows=sales.map((s2,i)=>{const dc=dishes.find(x=>x.id===s2.dishId);if(!dc)return '';const q=+s2.qty||0;const uc=dishCostForMonth(dc,m);const rev=(+dc.price||0)*q;const cogs=uc*q;const cp=dc.price?uc/dc.price*100:0;
+  const salesRows=sales.map((s2,i)=>{const dc=dishes.find(x=>x.id===s2.dishId);if(!dc)return '';const q=+s2.qty||0;const uc=dishCostForMonth(dc,m);const pN=(+dc.price||0)/1.06;const rev=pN*q;const cogs=uc*q;const cp=pN?uc/pN*100:0;   /* mk236：不含 SST */
     return `<div class="dv-row inv-card" data-name="${oEsc(((dc.cn||'')+' '+(dc.code||'')).toLowerCase())}">
       <div style="min-width:0;"><div class="dv-name">${oEsc(dc.cn||dc.code)} <span class="mini">${oEsc(dc.code||'')}</span></div>
-        <div class="mini">${money(dc.price)} × <b>${num(q)}</b> · ${zh?'单位成本':'unit cost'} ${money(uc)}</div>
-        <div style="margin-top:4px;"><span class="pill ${cp>35?'p-r':cp>=28?'p-g':'p-b'}">${zh?'成本率':'Food%'} ${cp.toFixed(0)}%</span></div></div>
+        <div class="mini">${money(pN)} × <b>${num(q)}</b> · ${zh?'单位成本':'unit cost'} ${money(uc)}</div>
+        <div style="margin-top:4px;">${uc>0?`<span class="pill ${cp>35?'p-r':cp>=28?'p-g':'p-b'}">${zh?'成本率':'Food%'} ${cp.toFixed(0)}%</span>`:`<span class="pill p-a">${zh?'没设配方成本':'No recipe cost'}</span>`}</div></div>
       <div class="inv-qty"><div class="inv-q">${money(rev)}</div><div class="mini">COGS ${money(cogs)}</div><div class="inv-v ${rev-cogs>=0?'pos':'neg'}">${zh?'毛利':'GP'} ${money(rev-cogs)}</div>
         ${w&&!locked?`<div class="inv-act"><button class="ib" onclick="formMonthSale('${m}',${i})">✏️</button><button class="ib" onclick="delMonthSale('${m}',${i})">🗑️</button></div>`:''}</div></div>`;}).join('');
   const chips=`<div class="seg mtabs nox">${months.map(x=>`<button class="${x===m?'active':''}" onclick="setCostMonth('${x}')">${monthLabel2(x)}</button>`).join('')}</div>`;
@@ -4749,17 +4769,17 @@ function pgMonthlyBody(){
   ${chips}
   <div class="hint">${zh?`👉 功能：每个月单独结一次账，看这个月到底<b>赚还是亏</b>。用当月进货均价 × 当月销量自动算，${monthLabel2(m)}只算${monthLabel2(m)}的，不会串到别的月；按「锁定」后该月数字归档固定。`:"Close each month's books: profit or loss, using that month's costs only."}</div>
   <div class="grid g4" style="margin-bottom:10px;">
-    <div class="kpi"><div class="k">${zh?"月营收":"Revenue"}</div><div class="v sm pos">${money(pnl.rev)}</div><div class="s mini">${num(pnl.orders)} ${zh?"份":"sold"}</div></div>
-    <div class="kpi"><div class="k">${zh?"食材成本 COGS":"COGS"}</div><div class="v sm neg">${money(pnl.cogs)}</div><div class="s mini" style="color:${cpCol(pnl.foodPct)}">${pnl.foodPct.toFixed(1)}%</div></div>
-    <div class="kpi"><div class="k">${zh?"食材毛利":"Gross"}</div><div class="v sm ${pnl.gp>=0?'pos':'neg'}">${money(pnl.gp)}</div><div class="s mini">${pnl.margin.toFixed(1)}%</div></div>
-    <div class="kpi"><div class="k">${zh?"净利(减OpEx)":"Net (−OpEx)"}</div><div class="v sm ${pnl.net>=0?'pos':'neg'}">${money(pnl.net)}</div><div class="s mini">${zh?"OpEx":""} ${money(pnl.opex)}</div></div>
+    <div class="kpi"><div class="k">${zh?"月营收（不含 SST）":"Revenue (ex-SST)"}</div><div class="v sm pos">${money(pnl.netRev)}</div><div class="s mini">${num(pnl.orders)} ${zh?"份":"sold"}${hasSST()?` · ${zh?'含税':'incl.'} ${money(pnl.rev)}`:''}</div></div>
+    <div class="kpi"><div class="k">${zh?"理论食材成本":"Theoretical COGS"}</div><div class="v sm neg">${money(pnl.cogs)}</div><div class="s mini">${zh?`只含已设成本的菜，占营业额 ${pnl.cover.toFixed(0)}%`:`dishes with cost: ${pnl.cover.toFixed(0)}% of sales`}</div></div>
+    <div class="kpi"><div class="k">${zh?"理论毛利":"Theoretical gross"}</div><div class="v sm ${pnl.gpN>=0?'pos':'neg'}">${money(pnl.gpN)}</div><div class="s mini">${pnl.marginN.toFixed(1)}%</div></div>
+    <div class="kpi"><div class="k">${zh?"净利(减OpEx)":"Net (−OpEx)"}</div>${pnl.nNoCost?`<div class="v sm">—</div><div class="s mini">${zh?`还有 ${pnl.nNoCost} 道有销量的菜没设配方成本，暂不显示（真实净利看利润大盘）`:`${pnl.nNoCost} dishes without cost`}</div>`:`<div class="v sm ${pnl.netN>=0?'pos':'neg'}">${money(pnl.netN)}</div><div class="s mini">${zh?"OpEx":""} ${money(pnl.opex)}</div>`}</div>
   </div>
   <div class="pl" style="margin-bottom:10px;">
-    <div class="row"><span>${zh?"月营收":"Revenue"}</span><b>${money(pnl.rev)}</b></div>
-    <div class="row ind"><span>− ${zh?"食材成本 COGS(当月均价)":"COGS"}</span><span class="r-neg">${money(pnl.cogs)}</span></div>
-    <div class="row"><span>= ${zh?"食材毛利":"Gross Profit"}</span><b>${money(pnl.gp)}</b></div>
+    <div class="row"><span>${zh?"月营收（不含 SST）":"Revenue (ex-SST)"}</span><b>${money(pnl.netRev)}</b></div>
+    <div class="row ind"><span>− ${zh?"理论食材成本（只含已设成本的菜）":"Theoretical COGS"}</span><span class="r-neg">${money(pnl.cogs)}</span></div>
+    <div class="row"><span>= ${zh?"理论毛利":"Theoretical gross"}</span><b>${money(pnl.gpN)}</b></div>
     <div class="row ind"><span>− ${zh?"运营开销 OpEx":"OpEx"} <span class="mini">(${zh?"点开财务→运营开销编辑":"edit in OpEx"})</span></span><span class="r-neg">${money(pnl.opex)}</span></div>
-    <div class="row tot"><span>= ${zh?"月净利 Net Profit":"Net Profit"}</span><span class="${pnl.net>=0?'pos':'r-neg'}">${money(pnl.net)}</span></div>
+    <div class="row tot"><span>= ${zh?"月净利 Net Profit":"Net Profit"}</span>${pnl.nNoCost?`<span class="mini">${zh?`暂不显示：还有 ${pnl.nNoCost} 道菜没设配方成本`:'n/a'}</span>`:`<span class="${pnl.netN>=0?'pos':'r-neg'}">${money(pnl.netN)}</span>`}</div>
   </div>
   <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
     ${w&&!locked?`<div style="display:flex;gap:8px;align-items:center;"><button class="btn brand sm" onclick="formMonthSale('${m}')">+ ${zh?"录入销量":"Add Sales"}</button>${actm([{l:zh?'导入 POS 销售报表':'Import POS report',on:"posImport('"+m+"')"}])}</div>`:''}
@@ -4767,7 +4787,7 @@ function pgMonthlyBody(){
   </div>
   <div class="fb" style="margin-top:14px;"><h2 class="h" style="margin:0;">${zh?"月度销售 → 成本 → 毛利":"Sales · Cost · Gross"} <span class="tag">${monthLabel2(m)}</span></h2></div>
   ${sales.length?`<div class="dv-tools"><input class="dv-search" type="search" placeholder="${zh?'搜索菜品…':'Search dishes…'}" oninput="dvFilter(this.value)" autocomplete="off"></div><div id="dvList" class="inv-grid">${salesRows}</div>
-  <div class="dv-foot"><span>${zh?'合计毛利':'Gross profit'} · ${money(pnl.rev)} − ${money(pnl.cogs)}</span><b>${money(pnl.gp)}</b></div>`:`<div class="empty">${zh?'本月还没有销量。点上面「录入销量」，或由 POS 推送。':'No sales this month yet.'}</div>`}
+  <div class="dv-foot"><span>${zh?'理论毛利':'Gross profit'} · ${money(pnl.netRev)} − ${money(pnl.cogs)}</span><b>${money(pnl.gpN)}</b></div>`:`<div class="empty">${zh?'本月还没有销量。点上面「录入销量」，或由 POS 推送。':'No sales this month yet.'}</div>`}
   <details class="card" style="padding:0;margin-top:12px;"><summary style="padding:13px;font-weight:800;cursor:pointer;">🥩 ${zh?"原料月度平均进价":"Monthly Avg Material Price"} <span class="mini">· ${mats.length}</span></summary><div style="padding:2px 12px 12px;">
     <div class="mini" style="margin-bottom:6px;">${zh?"月均单价＝当月该原料采购总额÷总数量（来自采购单）":"= month purchase amount / qty"}</div>
     <div class="card tbl"><table><thead><tr><th>${zh?"原料":"Material"}</th><th>${zh?"当月采购量":"Qty"}</th><th>${zh?"当月采购额":"Amount"}</th><th>${zh?"月均单价":"Avg Price"}</th></tr></thead><tbody>
@@ -5009,7 +5029,7 @@ async function syncOpexFromPayroll(){
 function trendChartHTML(){
   const zh=LANG==="zh";
   const ms=[];{let y=+TODAY.slice(0,4),m=+TODAY.slice(5,7);for(let i=0;i<6;i++){ms.unshift(y+'-'+String(m).padStart(2,'0'));m--;if(m<1){m=12;y--;}}}
-  const data=ms.map(m=>{const p=monthlyPnL(m);return {m,rev:p.rev,cogs:p.cogs,pct:p.foodPct};});
+  const data=ms.map(m=>{const p=monthlyPnL(m);return {m,rev:p.netRev,cogs:p.cogs,pct:p.foodPctN};});   /* mk236：营业额不含 SST */
   const has=data.some(x=>x.rev>0||x.cogs>0);
   const head=`<div class="fb" style="margin-top:6px;"><h2 class="h" style="margin:0;">${zh?"营业额与食材成本":"Sales vs Food cost"} <span class="tag">${zh?'近 6 个月':'6 months'}</span></h2></div>`;
   if(!has)return head+`<div class="card" style="padding:22px 16px;text-align:center;margin:8px 0 12px;"><div style="font-weight:700;margin-bottom:4px;">${zh?'还没有月度销售数据':'No monthly sales yet'}</div><div class="mini">${zh?'到「月度核算」录入每月菜品销量后，这里会自动画出趋势。':'Enter monthly sales in Monthly Costing.'}</div></div>`;
@@ -5099,8 +5119,8 @@ function pgReportBody(){
   const card=(title,sub,right,rsub,cls)=>`<div class="dv-row inv-card ${cls||''}"><div style="min-width:0;"><div class="dv-name">${title}</div><div class="mini">${sub}</div></div><div class="inv-qty"><div class="inv-q ${cls==='low'?'neg':''}">${right}</div><div class="mini">${rsub||''}</div></div></div>`;
   let body='';
   if(reportTab==='ov')body=kpi+`
-  ${(function(){const mp=monthlyPnL(costMonth);const cpc=mp.foodPct<28?'#0891B2':(mp.foodPct<=35?'var(--green)':'var(--red)');return `<div class="fb"><h2 class="h" style="margin:0;">📅 ${LANG==="zh"?"月度核算":"Monthly Costing"} <span class="tag">${monthLabel2(costMonth)}${monthLocked(costMonth)?' 🔒':''}</span></h2><button class="btn ghost sm" onclick="nav('monthly')">${LANG==="zh"?"打开":"Open"} ›</button></div>
-  <div class="grid g4"><div class="kpi"><div class="k">${LANG==="zh"?"月营收":"Revenue"}</div><div class="v sm pos">${money(mp.rev)}</div></div><div class="kpi"><div class="k">COGS</div><div class="v sm neg">${money(mp.cogs)}</div></div><div class="kpi"><div class="k">${LANG==="zh"?"毛利":"Gross"}</div><div class="v sm">${money(mp.gp)}</div></div><div class="kpi"><div class="k">${LANG==="zh"?"成本率/毛利率":"Food/GM%"}</div><div class="v sm" style="color:${cpc}">${mp.foodPct.toFixed(1)}%/${mp.margin.toFixed(1)}%</div></div></div>`;})()}
+  ${(function(){const mp=monthlyPnL(costMonth);const cpc=mp.foodPctN<28?'#0891B2':(mp.foodPctN<=35?'var(--green)':'var(--red)');return `<div class="fb"><h2 class="h" style="margin:0;">📅 ${LANG==="zh"?"月度核算":"Monthly Costing"} <span class="tag">${monthLabel2(costMonth)}${monthLocked(costMonth)?' 🔒':''}</span></h2><button class="btn ghost sm" onclick="nav('monthly')">${LANG==="zh"?"打开":"Open"} ›</button></div>
+  <div class="grid g4"><div class="kpi"><div class="k">${LANG==="zh"?"月营收(不含SST)":"Revenue"}</div><div class="v sm pos">${money(mp.netRev)}</div></div><div class="kpi"><div class="k">${LANG==="zh"?"理论COGS":"COGS"}</div><div class="v sm neg">${money(mp.cogs)}</div><div class="s mini">${LANG==="zh"?`已设成本的菜占 ${mp.cover.toFixed(0)}%`:''}</div></div><div class="kpi"><div class="k">${LANG==="zh"?"理论毛利":"Gross"}</div><div class="v sm">${money(mp.gpN)}</div></div><div class="kpi"><div class="k">${LANG==="zh"?"理论成本率":"Food%"}</div><div class="v sm" style="color:${cpc}">${mp.nNoCost?'—':mp.foodPctN.toFixed(1)+'%'}</div>${mp.nNoCost?`<div class="s mini">${LANG==="zh"?`还有 ${mp.nNoCost} 道菜没设成本`:''}</div>`:''}</div></div>`;})()}
   ${renderCharts(f)}`;
   else if(reportTab==='cost')body='${acctCostPanel()}'.replace('${acctCostPanel()}',acctCostPanel());
   else if(reportTab==='var')body=varRows.length?`<div class="inv-grid">${varRows.map(r=>card(oEsc(r.name),(zh?'理论 ':'Theory ')+num(r.theory)+' → '+(zh?'实盘 ':'Actual ')+num(r.count)+' '+oEsc(r.unit),(r.v>0?'+':'')+num(r.v)+' <small>'+oEsc(r.unit)+'</small>',money(r.val),Math.abs(r.v)>0.4?'low':'')).join('')}</div>`:`<div class="empty">${zh?'还没有盘点记录':'No stock counts'}</div>`;
@@ -5129,9 +5149,9 @@ function pgSales(){
     const card=r=>{const cp=r.hasCost&&r.price>0?r.uc/(r.price/1.06)*100:null;const cls=cp==null?'p-n':cp>40?'p-r':cp>32?'p-a':'p-g';
     return `<div class="dv-row inv-card" data-name="${oEsc((r.name+' '+r.en+' '+(r.dc.pcode||r.dc.code||'')).toLowerCase())}">
       <div style="min-width:0;"><div class="dv-name">${oEsc(r.name)}</div>
-        <div class="mini">${r.en?oEsc(r.en)+' · ':''}${money(r.price)} × <b>${num(r.q)}</b> ${zh?'份':''}</div>
+        <div class="mini">${r.en?oEsc(r.en)+' · ':''}${money(r.price/1.06)} × <b>${num(r.q)}</b> ${zh?'份':''}</div>
         <div style="margin-top:4px;"><span class="pill ${cls}">${cp==null?(zh?'未设成本':'No cost'):(zh?'成本率 ':'Food% ')+cp.toFixed(0)+'%'}</span></div></div>
-      <div class="inv-qty"><div class="inv-q">${money(r.rev)}</div><div class="mini">${zh?'不含税':'ex-SST'} ${money(r.rev/1.06)}</div>${r.hasCost?`<div class="inv-v ${(r.rev/1.06-r.cogs)<0?'neg':'pos'}">${zh?'毛利':'GP'} ${money(r.rev/1.06-r.cogs)}</div>`:''}</div></div>`;};
+      <div class="inv-qty"><div class="inv-q">${money(r.rev/1.06)}</div>${hasSST()?`<div class="mini">${zh?'含税':'incl. SST'} ${money(r.rev)}</div>`:''}${r.hasCost?`<div class="inv-v ${(r.rev/1.06-r.cogs)<0?'neg':'pos'}">${zh?'毛利':'GP'} ${money(r.rev/1.06-r.cogs)}</div>`:''}</div></div>`;};
   /* 按类别金额横条（老板一眼看出钱主要从哪里来）：按营业额大到小 */
   const byG={};rows.forEach(r=>{const o=byG[r.g]=byG[r.g]||{q:0,rev:0};o.q+=r.q;o.rev+=r.rev;});
   const gKeys=Object.keys(byG).map(Number).sort((a1,b1)=>byG[b1].rev-byG[a1].rev);const gMax=Math.max(1,...gKeys.map(k=>byG[k].rev));
@@ -5151,7 +5171,7 @@ function pgSales(){
   const w=canW('sales');
   return `<div class="fb"><h2 class="h" style="margin:0;">${zh?"销售数据":"Sales"}</h2>${w?`<div style="display:flex;gap:8px;align-items:center;"><button class="btn brand sm" onclick="posImport('${m}')">${zh?"导入 POS 报表":"Import POS"}</button>${actm([{l:zh?"手动录入销量":"Enter sales",on:`formMonthSale('${m}')`}])}</div>`:''}</div>
   ${tabs}
-  <div class="grid g3 sup-sum"><div class="kpi"><div class="k">${zh?"净营业额（不含 SST）":"Net sales"}</div><div class="v sm">${money(net)}</div><div class="mini">${zh?'含税 ':'gross '}${money(totRev)} · ${num(totQty)} ${zh?'份':'pcs'}</div></div>
+  <div class="grid g3 sup-sum"><div class="kpi"><div class="k">${zh?"净营业额（不含 SST）":"Net sales"}</div><div class="v sm">${money(net)}</div><div class="mini">${hasSST()?`${zh?'含税 ':'gross '}${money(totRev)} · `:''}${num(totQty)} ${zh?'份':'pcs'}</div></div>
     <div class="kpi"><div class="k">${zh?"理论食材成本":"Theoretical COGS"}</div><div class="v sm">${money(cCogs)}</div><div class="mini">${zh?`已设成本的菜占营业额 ${cover.toFixed(0)}%`:''}</div></div>
     <div class="kpi"><div class="k">${zh?"理论成本率":"Theo. Food%"}</div><div class="v sm ${pct>40?'neg':'pos'}">${cRev>0?pct.toFixed(1)+'%':'—'}</div><div class="mini">${zh?'毛利 ':'GP '}${money(cRev/1.06-cCogs)}</div></div></div>
   ${rows.length?`${gHTML}<div class="dv-tools"><input class="dv-search" type="search" placeholder="${zh?'搜索菜品…':'Search dishes…'}" oninput="dvFilter(this.value)" autocomplete="off">
