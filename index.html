@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk236";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk237";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2041,6 +2041,20 @@ function dishMerge4Once(oid){
 const PAPA_PRICES1={};   /* mk235：业主要改回原本的价钱，不再改价（原 A018S:25,A018L:35,A019S:28,A019L:38,A069:15,A029:55） */
 const PAPA_PRICES_UNDO={A018S:25,A018L:35,A019S:28,A019L:38,A069:15,A029:55};
 /* mk235：已经被 mk234 改成 PAPA 价的，改回原本的价（菜单价；豆角煎蛋没有菜单价，回到原来的 7.5）。只改还等于 mk234 设的价的，业主后来自己改过的不动。 */
+/* mk237：PAPA（b2）招牌蒸啦啦 小 RM25、大 RM35（业主 2026-12-02，只有 PAPA；不含 SST，存 ×1.06）。
+   只改还是系统菜单价（22/32）的，业主自己改过的不动。要在 papaUndoOnce 之后跑。 */
+const PAPA_LALA={A018S:[22,25],A018L:[32,35]};
+function papaLalaOnce(oid){
+  if(oid!=='b2')return false;const b=DB[oid];if(!b||b._papaLala1===1||!Array.isArray(b.dishCosts))return false;
+  const r2=v=>Math.round(v*100)/100;const log=[];
+  Object.entries(PAPA_LALA).forEach(([code,[from,to]])=>{const dc=b.dishCosts.find(x=>x.pcode===code);if(!dc)return;const cur=+dc.price||0;
+    if(Math.abs(cur-r2(to*1.06))<=0.015)return;
+    if(Math.abs(cur-r2(from*1.06))>0.015){log.push(dc.cn+' 业主改过价（RM'+r2(cur/1.06)+'），没动');return;}
+    dc.price=r2(to*1.06);log.push(dc.cn+' '+from+'→'+to);});
+  b._papaLala1=1;
+  try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'PAPA 招牌蒸啦啦改价（业主指定）',detail:log.join('；')||'已经是 25/35',old:'',new:''});}catch(e){}
+  return true;
+}
 function papaUndoOnce(oid){
   if(oid!=='b2')return false;const b=DB[oid];if(!b||b._papaUndo1===1||!Array.isArray(b.dishCosts))return false;
   const r2=v=>Math.round(v*100)/100;const log=[];
@@ -2719,7 +2733,7 @@ async function loadDB(){
   const [res,ckCh,xrOk,piiRes]=await Promise.all([Promise.all(mine.map(o=>attachPayroll(o.id).catch(()=>false))),loadCkOrder().catch(()=>false),loadXreqs().catch(()=>false),Promise.all(mine.map(o=>attachPii(o.id).catch(()=>false).then(async r=>{const r2=await attachFin(o.id).catch(()=>false);return r||r2;})))]);
   await pOrders;
   mine.forEach((o,i)=>{if(res[i]||piiRes[i])dirty.add(o.id);});
-  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id),m5=papaFixOnce(o.id),m6=papaUndoOnce(o.id);if(m1||m2||m3||m4||m5||m6){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}}catch(e){}});
+  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id),m5=papaFixOnce(o.id),m6=papaUndoOnce(o.id),m7=papaLalaOnce(o.id);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}}catch(e){}});
   if(ckCh)dirty.add('ck');
   if(xrOk){mine.forEach(o=>{if(applyApprovedFor(o.id))dirty.add(o.id);});}
   for(const id of dirty){try{await save(id);}catch(e){}}
@@ -2767,7 +2781,7 @@ async function reloadOutlet(oid,force){
   const q=_cloudWrites['erpv2:'+oid];if(q&&(q.running||q.pending!=null))return false;   // 有没存完的改动：别拿旧的盖掉它
   if(!force&&_reloadAt[oid]&&Date.now()-_reloadAt[oid]<20000)return false;
   try{const r=await Store.get('erpv2:'+oid);if(r){const sg=_sigOf(r.value);const same=_rawSig[oid]===sg;
-    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid),m5=papaFixOnce(oid),m6=papaUndoOnce(oid);if(m1||m2||m3||m4||m5||m6){dishSortAll(DB[oid].dishCosts);ch=true;}}if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
+    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid),m5=papaFixOnce(oid),m6=papaUndoOnce(oid),m7=papaLalaOnce(oid);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[oid].dishCosts);ch=true;}}if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
     _rawSig[oid]=sg;_reloadAt[oid]=Date.now();return !same;}}catch(e){}
   return false;
 }
