@@ -1118,7 +1118,7 @@ function fishPcsAdj(name,delta){   // 库存「条数」：进货加、删/改�
   const it=invItem(name);if(!it||!delta)return;
   it.pcs=Math.max(0,Math.round(((+it.pcs||0)+delta)*100)/100);
 }// 配方成本「导入供应商全部品项」不包含这些供应商(饮料/清洁/包装类，不是拿来配菜的食材)
-const BOM_EXCLUDE_SUPPLIERS=["(啤酒) MHML TRADING SB","(杯装凉水)SAN XIN","(凉水汽水冰块)","(茶）Tea","(洗洁精纸巾煤气) Detergent & Tissue& G","(包装) Packaging"];
+const BOM_EXCLUDE_SUPPLIERS=["(啤酒) MHML TRADING SB","(杯装凉水)SAN XIN","(凉水汽水冰块)","(茶）Tea","(洗洁精纸巾煤气) Detergent & Tissue& G","(洗洁精纸巾煤气) GAS & Detergent & Tissue","(包装) Packaging"];
 // 中央厨房的进货走「订货单→Invoice」那一套，不并入按供应商/按日自动生成的应付账款
 const CK_SUPPLIER_NAME="(中央)TCY OKR SB";
 const ENT_MENU=["A001 招牌蒸鱼头 Signature","A002 酱蒸鱼头（辣椒）Spicy Paste Bean","A003 清蒸鱼头 Steamed with Ginger Silk","A004 炒松鱼头 Stir-Fried","A005 娘惹蒸鱼头 Steamed Nyonya Style","A006 豆豉面豉蒸（咸）鱼头Steamed with Black Bean Taucu","A007 油浸鱼头 Deep-Fried","A008 招牌蒸金凤鱼Signature","A009 酱蒸金凤鱼（辣椒）Steamed with Spicy Paste Bean","A010 清蒸金凤鱼 Steamed with Ginger Silk","A011 炒金凤鱼 Stir-Fried","A012 油浸金凤鱼 Deep-Fried","A013 娘惹蒸金凤鱼 Steamed with Nyonya Style","A014 娘惹炸金凤鱼 Deep-Fried with Nyonya Style","A015 咖喱金凤鱼 Curry Red Tilapia","A016 豆豉面豉蒸（咸）金凤鱼Steamed with Black Bean Taucu","A018 咖喱石斑鱼头 Grouper (Curry)","A019 马友鱼 Threadfin (Signature/Steamed/Nyonya Fried/Deep-Fried)","A020 红尾斑/红尾白须公 Catfish (Signature/Steamed)","A021 招牌蒸啦啦 Signature Lala","A022 金香啦啦 Kam Heong Lala","A023 招牌三鲜煲 Mixed Seafood Curry","A024 娘惹蒸苏东 Nyonya Style Squid","A025 招牌蒸苏东 Signature Squid","A026 炸苏东 Deep-Fried Squid","A027 椒盐苏东 Salt & Pepper Squid","A028 咸蛋苏东 Salted Egg Yolk Fried Squid","A029 招牌蒸大头虾 Signature King Prawn","A030 干煎大头虾 Pan-Fried King Prawn (min. 2只)","A031 招牌蒸老虎虾 Signature Tiger Prawn","A032 干煎老虎虾 Pan-Fried Tiger Prawn","A033 咸蛋炒老虎虾 Salted Egg Yolk Tiger Prawn","A034 卤猪脚 Signature Stewed Pork","A035 五香肉卷 Lo Bak","A036 南乳炸肉 Deep-Fried Marinated Pork","A037 咕噜肉 Sweet and Sour Pork","A038 冬菜蒸猪肉 Dong Choi Steam Meat Patty","A039 咖喱排骨 Curry Pork Ribs","A040 豉汁排骨 Black Bean Paste Pork Ribs","A041 咸鱼花腩煲 Claypot Pork Belly with Salted Fish","A042 琵琶鸭 Pipa Duck","A043 南乳炸鸡 Deep-Fried Marinated Chicken","A044 三杯鸡 Taiwan Style Chicken","A045 飞鸡翼 Chicken Wing with Sauce (min. 4只)","A046 纪子当归菜园鸡 Signature Herb Chicken","A047 田七 Tien Chi","A048 油麦 Yau Mak","A049 蕹菜 Kang Kung","A050 番薯叶 Sweet Potato Leaf","A051 帝王苗 Dai Wong Miu","A052 乃白 Nai Bak","A053 芽菜 Bean Sprout","A054 青龙菜 Qing Long","A055 四大天王 Spicy Mixed Vegetable","A056 青龙菜炒芽菜 Stir-Fried Bean Sprout with Qing Long","A057 招牌豆腐 Signature Fried Beancurd","A058 葱油豆腐 Scallion Steamed Beancurd","A059 铁板豆腐 Sizzling Beancurd","A060 荷包蛋 Poached Egg","A061 蒸蛋 Omelette","A062 大葱蛋 Onion Omelette","A063 苦瓜蛋 Bitter Gourd Omelette","A064 三皇蛋 Three Flavours Steam Egg","A065 蒸水蛋 Steamed Egg","A066 菜圃蒸蛋 Chai Po Omelette","A067 虾仁煎蛋 Shrimp Omelette","A067s 老黄瓜炖瘦肉 Chinese Melon Soup","A068 西洋菜汤炖瘦肉 Watercress Soup","A069 花生粉葛汤 Peanuts & Arrowroot Soup","B008 凉水（热/冷）Homemade (Hot/Cold)","B009 竹蔗马蹄 Sugarcane","B010 洋参菊花 Chrysanthemum","B011 金玉米 Ai Yu","B012 100号 100 Plus","B013 可乐 Coca Cola","B014 啤酒 Tiger","B015 黑啤酒 Guinness","B001 香片 Heong Pin","B002 普洱 Pou Lei","B003 铁观音 Tit Koon Yam","B004 菊普 Guk Pou","B005 寿玉 Sau Mei","B006 菊花 Chrysanthemum","Z01 卤猪脚饭 Signature Stewed Pork Rice","Z02 咕佬肉饭 Sweet and Sour Pork Rice","Z03 咖喱排骨饭 Curry Pork Rib Rice","Z04 豉汁排骨饭Black Bean Paste Pork Rib Rice","Z05 炒饭 Fried Rice","Z06 虾仁炒饭 Shrimp Fried Rice","Z07 叁巴炒饭 Sambal Fried Rice","Z08 海鲜炒饭 Seafood Fried Rice","Z09 咸鱼炒饭 Salted Fish Fried Rice","Z11 冬菜蒸猪肉饭 Dong Choi Steam Meat Patty Rice","Z13 肉碎豆腐饭 Beancurd w Minced Pork Rice","C01 咖喱杂菜 Curry Mix Vegetabales","其他 Others"];
@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk259";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk260";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2251,7 +2251,7 @@ function ensureCatalogSeed(data,oid){
   let imax=Math.max(0,...data.items.map(i=>+i.id||0));
   const catn=s=>{const m=/^[（(]([^）)]+)[）)]/.exec(s);return m?m[1]:'杂货';};
   Object.keys(SUPPLIER_CATALOG).forEach(sup=>{
-    if(!data.vendors.some(v=>v.name===sup)){data.vendors.push({id:++vmax,name:sup,terms:30});ch=true;}
+    if(!data.vendors.some(v=>v.name===sup)&&!data.vendors.some(v=>catn(v.name)===catn(sup)&&catn(sup)!=='杂货')){data.vendors.push({id:++vmax,name:sup,terms:30});ch=true;}   // mk260：业主改过名字的供应商（同一个「(标签)」）不再被重复加一家
     const meta=(typeof SUPPLIER_META!=='undefined'&&SUPPLIER_META[sup])||{};
     (SUPPLIER_CATALOG[sup]||[]).forEach(nm=>{
       if(!data.items.some(i=>i.name===nm)){const md=meta[nm]||{};data.items.push({id:++imax,name:nm,unit:md.uom||'unit',buyUnit:md.uom||'unit',conv:1,qty:0,cost:0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:md.code||''});ch=true;}
@@ -4331,7 +4331,7 @@ function papaPurOnce(oid){
       if(drive>0&&amt>0){invReceive(c.name,drive,amt,null,null,date);if(fish)fishPcsAdj(c.name,qty);}
       wrote++;tot+=amt;}catch(e){errs.push(name+' '+date+'：'+(e&&e.message||e));}});
     if(errs.length&&wrote===0&&b._papaPur11err===errs[0])return false;   // 同一个错误不重复写审计
-    if(!errs.length)b._papaPur11c=1;else b._papaPur11err=errs[0];
+    if(!errs.length){b._papaPur11c=1;delete b._supMerge1;}else b._papaPur11err=errs[0];
     try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入进货单（PAPA 11月，业主发来的 Excel）',detail:`写入 ${wrote} 笔，合计 ${tot.toFixed(2)}`+(undone?`；撤掉第一版放错的 ${undone} 笔`:'')+(skip?`；${skip} 笔这一格原来已有记录，没覆盖`:'')+(fuzzy.length?`；对到系统已有品项：${fuzzy.join('、')}`:'')+(created.length?`；新增品项：${created.join('、')}`:'')+(errs.length?`；出错 ${errs.length} 笔（下次登录会再试）：${errs.slice(0,3).join('；')}`:''),old:'',new:''});}catch(e){}
     return true;
   }finally{curOutlet=prev;}
@@ -4387,10 +4387,65 @@ function okrPurOnce(oid){   // OKR(b1) 2026-11 进货单：业主发来的 Excel
       wrote++;tot+=amt;}catch(e){errs.push(name+' '+date+'：'+(e&&e.message||e));}});
     let pcAuto=0;try{b.priceReview=b.priceReview||{};priceChanges().forEach(c=>{if(String(c.date).startsWith('2026-11')&&!b.priceReview[c.key]){b.priceReview[c.key]={st:'ok',ts:Date.now(),by:'系统导入'};pcAuto++;}});}catch(e){}   // 11 月内部的涨跌价是历史数据，不要一次堆几百条「待核对」（11 月和 10 月之间的真实变动仍会出现）
     if(errs.length&&wrote===0&&b._okrPur11err===errs[0])return false;
-    if(!errs.length)b._okrPur11b=1;else b._okrPur11err=errs[0];
+    if(!errs.length){b._okrPur11b=1;delete b._supMerge1;}else b._okrPur11err=errs[0];
     try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入进货单（OKR 11月，业主发来的 Excel）',detail:(undone?`撤掉误导入的 10 月 ${undone} 笔；`:'')+`写入 ${wrote} 笔，合计 ${tot.toFixed(2)}`+(pcAuto?`；11 月内部 ${pcAuto} 条价格变动已自动标「确认」`:'')+(skip?`；${skip} 笔这一格原来已有记录，没覆盖`:'')+(newSup.length?`；新增供应商：${newSup.join('、')}`:'')+(fuzzy.length?`；对到系统已有品项：${fuzzy.join('、')}`:'')+(created.length?`；新增品项：${created.join('、')}`:'')+(errs.length?`；出错 ${errs.length} 笔（下次登录会再试）：${errs.slice(0,3).join('；')}`:''),old:'',new:''});}catch(e){}
     return true;
   }finally{curOutlet=prev;}
+}
+function supMergeOnce(oid){   // mk260：「(洗洁精纸巾煤气)」有两家重复的供应商 → 合并成一家；煤气 GAS 从「(包装)」搬到这一家（业主：包装应该只有包装）。只做一次
+  if(oid==='ck'||!curUser||!['owner','hrmgr','area'].includes(curUser.role))return false;
+  const b=DB[oid];if(!b||b._supMerge1===1||!Array.isArray(b.vendors)||!Array.isArray(b.items))return false;
+  try{
+    const tagOf=x=>{const m=/^[（(]([^）)]+)[）)]/.exec(String(x||'').trim());return m?m[1]:'';};
+    b.gridCat=b.gridCat||{};b.gridInv=b.gridInv||{};b.priceReview=b.priceReview||{};
+    const MODS=['purchases','grn','monthEnd'];
+    const cnt=n=>MODS.reduce((s,k)=>s+((b[k]||[]).filter(r=>r.supplier===n).length),0);
+    const dets=b.vendors.filter(v=>tagOf(v.name)==='洗洁精纸巾煤气');
+    let changed=false;const notes=[];
+    if(dets.length===0){b._supMerge1=1;return false;}
+    // 保留哪一家：名字带 GAS 的（业主改过的名字）优先，否则记录多的
+    let keep=dets.find(v=>/\bGAS\b/i.test(v.name))||dets.slice().sort((x,y)=>cnt(y.name)-cnt(x.name))[0];
+    const T=keep.name;b.gridCat[T]=b.gridCat[T]||[];
+    // 把 from 供应商（只搬 cids 里的品项，null＝全部）搬到 T
+    const moveSup=(from,cids)=>{
+      const src=b.gridCat[from]||[];const tgt=b.gridCat[T];const map={};
+      src.forEach(c=>{if(cids&&!cids.includes(c.cid))return;
+        const same=tgt.find(x=>String(x.name).trim().toLowerCase()===String(c.name).trim().toLowerCase());
+        if(same){map[c.cid]=same.cid;return;}
+        let nc=c.cid;while(tgt.some(x=>x.cid===nc))nc=nc+'m';map[c.cid]=nc;tgt.push(Object.assign({},c,{cid:nc}));});
+      if(cids)b.gridCat[from]=src.filter(c=>!cids.includes(c.cid));
+      const mp=cid=>map[cid]!=null?map[cid]:cid;
+      const inScope=r=>r.supplier===from&&(!cids||cids.includes(r.cid));
+      MODS.forEach(k=>{const arr=b[k]||[];arr.forEach(r=>{if(!inScope(r))return;
+        const nc=mp(r.cid);const dup=arr.find(x=>x!==r&&x.supplier===T&&x.cid===nc&&x.date===r.date);
+        if(dup){['qty','weight','price'].forEach(f=>{dup[f]=Math.round(((+dup[f]||0)+(+r[f]||0))*10000)/10000;});r._drop=1;}
+        else{r.supplier=T;r.cid=nc;}});b[k]=arr.filter(r=>!r._drop);});
+      // 按「供应商|cid|日期」存的东西一起改
+      const reKey=(obj,pre)=>{if(!obj)return;Object.keys(obj).forEach(k=>{const p=k.split('|');
+        const i=p.indexOf(from);if(i<0)return;const cidAt=pre==='pr'?1:-1;let nk=k;
+        if(pre==='pr'){if(p.length>=3&&p[0]===from&&(!cids||cids.includes(p[1]))){p[0]=T;p[1]=mp(p[1]);nk=p.join('|');}}
+        else if(!cids&&p[1]===from){p[1]=T;nk=p.join('|');}
+        if(nk!==k&&obj[nk]===undefined){obj[nk]=obj[k];delete obj[k];}});};
+      reKey(b.priceReview,'pr');reKey(b.gridInv,'gi');
+      (b.expiryLots||[]).forEach(l=>{if(!l.pid)return;const p=String(l.pid).split('|');if(p[0]===from&&(!cids||cids.includes(p[1]))){p[0]=T;p[1]=mp(p[1]);l.pid=p.join('|');}});
+      b.items.forEach(it=>{if(it.supplier===from&&(!cids||(src.concat([]).some(c=>c.name===it.name&&map[c.cid]!=null))))it.supplier=T;});
+      return Object.keys(map).length;
+    };
+    dets.filter(v=>v.name!==T).forEach(v=>{
+      const n=moveSup(v.name,null);
+      if(b.gridCat[v.name]!==undefined)delete b.gridCat[v.name];
+      if(b.orderSheets&&b.orderSheets[v.name]!=null&&b.orderSheets[T]==null)b.orderSheets[T]=b.orderSheets[v.name];if(b.orderSheets)delete b.orderSheets[v.name];
+      if(b.shelfDays&&b.shelfDays['sup:'+v.name]!=null){if(b.shelfDays['sup:'+T]==null)b.shelfDays['sup:'+T]=b.shelfDays['sup:'+v.name];delete b.shelfDays['sup:'+v.name];}
+      (b.countSchedules||[]).forEach(s=>{if(s.supplier===v.name)s.supplier=T;});
+      b.vendors=b.vendors.filter(x=>x.id!==v.id);notes.push('合并供应商「'+v.name+'」→「'+T+'」（品项 '+n+'）');changed=true;});
+    // 煤气 GAS：从「(包装)」搬到这一家
+    const pack=b.vendors.filter(v=>tagOf(v.name)==='包装').map(v=>v.name);
+    pack.forEach(P=>{const g=(b.gridCat[P]||[]).filter(c=>/^\s*gas\b/i.test(String(c.name))||/煤气/.test(String(c.name))).map(c=>c.cid);
+      if(g.length){const n=moveSup(P,g);notes.push('煤气从「'+P+'」搬到「'+T+'」（'+n+' 项）');changed=true;}});
+    b._supMerge1=1;
+    if(changed){const prev=curOutlet;curOutlet=oid;try{auditLog('合并重复供应商',notes.join('；'));}catch(e){}curOutlet=prev;}
+    return true;
+  }catch(e){try{console.warn('supMergeOnce',e);}catch(_){}return false;}
 }
 function meDedupe(b){   // 保险：两部手机同时写入同一批月末盘点，合并后会出现一模一样的两条——同一格（供应商+品项+日期）内容完全一样的只留一条
   if(!b)return false;let ch=false;
@@ -4732,7 +4787,7 @@ async function loadDB(){
   const [res,ckCh,xrOk,piiRes]=await Promise.all([Promise.all(mine.map(o=>attachPayroll(o.id).catch(()=>false))),loadCkOrder().catch(()=>false),loadXreqs().catch(()=>false),Promise.all(mine.map(o=>attachPii(o.id).catch(()=>false).then(async r=>{const r2=await attachFin(o.id).catch(()=>false);return r||r2;})))]);
   await pOrders;
   mine.forEach((o,i)=>{if(res[i]||piiRes[i])dirty.add(o.id);});
-  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id),m5=papaFixOnce(o.id),m6=papaUndoOnce(o.id),m7=papaLalaOnce(o.id);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}if(papaMeOnce(o.id))dirty.add(o.id);if(papaMeFixOnce(o.id))dirty.add(o.id);if(papaPurOnce(o.id))dirty.add(o.id);if(okrPurOnce(o.id))dirty.add(o.id);if(meDedupe(DB[o.id]))dirty.add(o.id);}catch(e){}});
+  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id),m5=papaFixOnce(o.id),m6=papaUndoOnce(o.id),m7=papaLalaOnce(o.id);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}if(papaMeOnce(o.id))dirty.add(o.id);if(papaMeFixOnce(o.id))dirty.add(o.id);if(papaPurOnce(o.id))dirty.add(o.id);if(okrPurOnce(o.id))dirty.add(o.id);if(supMergeOnce(o.id))dirty.add(o.id);if(meDedupe(DB[o.id]))dirty.add(o.id);}catch(e){}});
   if(ckCh)dirty.add('ck');
   if(xrOk){mine.forEach(o=>{if(applyApprovedFor(o.id))dirty.add(o.id);});}
   for(const id of dirty){try{await save(id);}catch(e){}}
@@ -4780,7 +4835,7 @@ async function reloadOutlet(oid,force){
   const q=_cloudWrites['erpv2:'+oid];if(q&&(q.running||q.pending!=null))return false;   // 有没存完的改动：别拿旧的盖掉它
   if(!force&&_reloadAt[oid]&&Date.now()-_reloadAt[oid]<20000)return false;
   try{const r=await Store.get('erpv2:'+oid);if(r){const sg=_sigOf(r.value);const same=_rawSig[oid]===sg;
-    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid),m5=papaFixOnce(oid),m6=papaUndoOnce(oid),m7=papaLalaOnce(oid);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[oid].dishCosts);ch=true;}}if(papaMeOnce(oid))ch=true;if(papaMeFixOnce(oid))ch=true;if(papaPurOnce(oid))ch=true;if(okrPurOnce(oid))ch=true;if(meDedupe(DB[oid]))ch=true;if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
+    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid),m5=papaFixOnce(oid),m6=papaUndoOnce(oid),m7=papaLalaOnce(oid);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[oid].dishCosts);ch=true;}}if(papaMeOnce(oid))ch=true;if(papaMeFixOnce(oid))ch=true;if(papaPurOnce(oid))ch=true;if(okrPurOnce(oid))ch=true;if(supMergeOnce(oid))ch=true;if(meDedupe(DB[oid]))ch=true;if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
     _rawSig[oid]=sg;_reloadAt[oid]=Date.now();return !same;}}catch(e){}
   return false;
 }
@@ -9269,7 +9324,7 @@ async function doImportCatalog(){
   let sTot=0,iTot=0;
   for(const oid of targets){
     const db=DB[oid];if(!db)continue;db.vendors=db.vendors||[];db.items=db.items||[];let sa=0,ia=0;
-    Object.keys(SUPPLIER_CATALOG).forEach(n=>{if(!db.vendors.some(v=>v.name===n)){db.vendors.push({id:Math.max(0,...db.vendors.map(v=>v.id))+1,name:n,terms:30});sa++;}});
+    Object.keys(SUPPLIER_CATALOG).forEach(n=>{const tg=(/^[（(]([^）)]+)[）)]/.exec(n)||[])[1];if(!db.vendors.some(v=>v.name===n)&&!(tg&&db.vendors.some(v=>((/^[（(]([^）)]+)[）)]/.exec(v.name)||[])[1])===tg))){db.vendors.push({id:Math.max(0,...db.vendors.map(v=>v.id))+1,name:n,terms:30});sa++;}});
     allItems.forEach(n=>{if(!db.items.some(i=>i.name===n)){db.items.push({id:Math.max(0,...db.items.map(i=>i.id))+1,name:n,unit:'pcs',buyUnit:'',conv:1,qty:0,cost:0,cat:'其他',par:0,yield:100,batches:[]});ia++;}});
     db.audit=db.audit||[];db.audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:curRole,act:"导入档案目录",detail:(zh?"供应商+":"suppliers+")+sa+(zh?" 品项+":" items+")+ia,old:"",new:""});
     await save(oid);sTot+=sa;iTot+=ia;
