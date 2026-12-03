@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk241";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk242";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -3676,7 +3676,7 @@ function dashRatioData(m){
   else if(cons>0){gas=clean=paper=0;consUsed=cons;}
   else if((+o.gas||0)+(+o.dish||0)+(+o.paper||0)>0){gas=+o.gas||0;clean=+o.dish||0;paper=+o.paper||0;}
   else{gas=purC.gas;clean=purC.dish;paper=purC.paper;}
-  const supplies=pack+napkin+gas+clean+paper+consUsed;
+  const supplies=pack+gas+clean+paper+consUsed;   /* mk242：Napkin 餐巾纸算食物成本，不算进这张卡（业主） */
   return {net,labour,pack,napkin,gas,clean,paper,consUsed,supplies,cons,lPct:net>0?labour/net*100:null,pPct:net>0?supplies/net*100:null};
 }
 function dashRatioHTML(){
@@ -3693,13 +3693,13 @@ function dashRatioHTML(){
         ${pct==null?'':`<div style="position:absolute;left:0;width:${x(pct)}%;top:3px;bottom:3px;border-radius:4px;background:${col};"></div>`}</div>
       <div class="s mini">${zh?'目标':'Target'} ${band[0]}–${band[1]}% · <b style="color:${col}">${lab}</b></div>
       <div class="mini" style="margin-top:4px;opacity:.85;">${money(amt)}${sub?' · '+sub:''}</div></div>`;};
-  const pSub=zh?(`包装 ${money(r.pack)} · 餐巾纸 ${money(r.napkin)} · `+(r.consUsed?`耗材合计 ${money(r.consUsed)}（煤气/清洁/卷纸没分项）`:`煤气 ${money(r.gas)} · 洗碗水·清洁·厕纸 ${money(r.clean)} · 卷纸 ${money(r.paper)}`)):'';
+  const pSub=zh?(`包装 ${money(r.pack)} · `+(r.consUsed?`耗材合计 ${money(r.consUsed)}（煤气/清洁/卷纸没分项）`:`煤气 ${money(r.gas)} · 洗碗水·清洁·厕纸 ${money(r.clean)} · 卷纸 ${money(r.paper)}`)):'';
   return `<h2 class="h">${zh?'人工与耗材占比':'Labour & consumables'} <span class="tag">${monthLabel2(costMonth)}</span></h2>
   <div class="grid g2" style="margin-bottom:6px;">
     ${card(zh?'人工成本占营业额':'Labour cost %',r.lPct,LABOUR_TARGET,r.labour,zh?'薪资+加班+EPF/SOCSO/EIS+人头税':'',"nav('opex')")}
     ${card(zh?'包装与清洁耗材占营业额':'Packaging & cleaning %',r.pPct,PACK_TARGET,r.supplies,pSub,"nav('opex')")}
   </div>
-  <div class="mini" style="margin:0 2px 12px;opacity:.8;">${zh?'只是查看占比，不影响任何计算。分母＝本月净营业额（不含 SST）。人工数字来自「运营开销」；包装与清洁耗材＝包装＋餐巾纸＋煤气＋洗碗水·清洁用品（含厕纸）＋复印卷纸，不管记在食材成本还是运营开销，这里只是加起来看。点卡片去运营开销。':''}</div>`;
+  <div class="mini" style="margin:0 2px 12px;opacity:.8;">${zh?'只是查看占比，不影响任何计算。分母＝本月净营业额（不含 SST）。人工数字来自「运营开销」；包装与清洁耗材＝包装＋煤气＋洗碗水·清洁用品（含厕纸）＋复印卷纸，不管记在食材成本还是运营开销，这里只是加起来看（餐巾纸算食物成本，不算在这里）。点卡片去运营开销。':''}</div>`;
 }
 function dashCostHTML(){
   const zh=LANG==="zh";const cfg=costCfg();const autoPur=monthPurchases();
