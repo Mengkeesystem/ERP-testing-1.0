@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk256";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk257";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -7098,6 +7098,26 @@ async function syncOpexFromPayroll(){
 
 /* ---- 可视化图表（营业额趋势线 + 成本结构 + 各店对比）---- */
 /* 近 6 个月：营业额 vs 食材成本（真实：月度核算里录的月销量×当月成本；没数据的月份留空，不再用示范数字） */
+(function(){   // 点柱子弹出数字（手机没有鼠标悬停）
+  let tm=null;
+  function hide(){const t=document.getElementById('barTip');if(t)t.remove();clearTimeout(tm);}
+  document.addEventListener('click',function(ev){
+    const g=ev.target.closest&&ev.target.closest('.tbar');
+    if(!g){hide();return;}
+    ev.stopPropagation();hide();
+    const r=g.getBoundingClientRect();
+    const t=document.createElement('div');t.id='barTip';
+    t.style.cssText='position:fixed;z-index:9999;background:#2b2118;color:#fff;font-size:13px;line-height:1.5;padding:8px 11px;border-radius:9px;box-shadow:0 4px 14px rgba(0,0,0,.3);white-space:pre-line;pointer-events:none;max-width:70vw;';
+    t.textContent=g.getAttribute('data-tip')||'';
+    document.body.appendChild(t);
+    const w=t.offsetWidth,h=t.offsetHeight;
+    let x=r.left+r.width/2-w/2;x=Math.max(8,Math.min(x,window.innerWidth-w-8));
+    let y=r.top-h-8;if(y<8)y=r.top+Math.min(r.height,40)+8;
+    t.style.left=x+'px';t.style.top=y+'px';
+    tm=setTimeout(hide,4000);
+  },true);
+  window.addEventListener('scroll',hide,true);
+})();
 function trendChartHTML(){
   const zh=LANG==="zh";
   const ms=[];{let y=+TODAY.slice(0,4),m=+TODAY.slice(5,7);for(let i=0;i<6;i++){ms.unshift(y+'-'+String(m).padStart(2,'0'));m--;if(m<1){m=12;y--;}}}
@@ -7109,7 +7129,7 @@ function trendChartHTML(){
   const bars=data.map((x,i)=>{const x0=pl+i*bw+bw*.14,w=bw*.34;const hr=(H-pt-pb)*x.rev/mx,hc=(H-pt-pb)*x.cogs/mx;
     const fm=v=>'RM '+(+v||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
     const tipR=`${x.m.slice(0,4)}年${+x.m.slice(5)}月\n${zh?'营业额':'Sales'}：${fm(x.rev)}`+(x.rev>0&&x.cogs>0?`\n${zh?'食材成本率':'Food cost %'}：${(x.cogs/x.rev*100).toFixed(1)}%`:''),tipC=`${x.m.slice(0,4)}年${+x.m.slice(5)}月\n${zh?'食材成本':'Food cost'}：${fm(x.cogs)}`+(x.rev>0&&x.cogs>0?`\n${zh?'占营业额':'of sales'}：${(x.cogs/x.rev*100).toFixed(1)}%`:'');
-    return `<g class="tbar"><title>${oEsc(tipR)}</title><rect x="${x0.toFixed(1)}" y="${(H-pb-hr).toFixed(1)}" width="${w.toFixed(1)}" height="${hr.toFixed(1)}" rx="2" fill="var(--brand)"/></g><g class="tbar"><title>${oEsc(tipC)}</title><rect x="${(x0+w+3).toFixed(1)}" y="${(H-pb-hc).toFixed(1)}" width="${w.toFixed(1)}" height="${hc.toFixed(1)}" rx="2" fill="var(--amber)"/></g><text x="${(pl+i*bw+bw/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--grey)">${+x.m.slice(5)}${zh?'月':''}</text>`;}).join('');
+    return `<g class="tbar" data-tip="${oEsc(tipR)}"><title>${oEsc(tipR)}</title><rect x="${x0.toFixed(1)}" y="${(H-pb-hr).toFixed(1)}" width="${w.toFixed(1)}" height="${hr.toFixed(1)}" rx="2" fill="var(--brand)"/></g><g class="tbar" data-tip="${oEsc(tipC)}"><title>${oEsc(tipC)}</title><rect x="${(x0+w+3).toFixed(1)}" y="${(H-pb-hc).toFixed(1)}" width="${w.toFixed(1)}" height="${hc.toFixed(1)}" rx="2" fill="var(--amber)"/></g><text x="${(pl+i*bw+bw/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--grey)">${+x.m.slice(5)}${zh?'月':''}</text>`;}).join('');
   const last=data[data.length-1];
   return head+`<div class="card" style="padding:14px 14px 12px;margin:8px 0 12px;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">${bars}</svg>
     <div style="display:flex;gap:16px;justify-content:center;font-size:12px;color:var(--ink2);margin-top:6px;flex-wrap:wrap;"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--brand);margin-right:5px;"></i>${zh?'营业额':'Sales'}</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--amber);margin-right:5px;"></i>${zh?'食材成本':'Food cost'}</span><span class="mini">${zh?'最近一个月成本率':'Latest food %'} <b>${last.pct.toFixed(1)}%</b></span></div></div>`;
