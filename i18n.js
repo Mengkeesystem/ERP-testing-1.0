@@ -1574,6 +1574,9 @@ window.I18N_ROWS=[
 ["薪资+加班+EPF/SOCSO/EIS+人头税", "lương + tăng ca + EPF/SOCSO/EIS + thuế đầu người", ""],
 ["{} · 包装 {} + 清洁 {}", "{} · bao bì {} + vệ sinh {}", ""],
 ["（这个月耗材是「只填合计」，清洁部分分不出来）", "(tháng này vật tư chỉ điền tổng, không tách được phần vệ sinh)", ""],
-["只是查看占比，不影响任何计算。分母＝本月净营业额（不含 SST）。人工数字来自「运营开销」；包装＝进货单里「包装」供应商的金额，清洁＝运营开销「洗碗水·清洁用品」。点卡片去运营开销。", "Chỉ để xem tỷ lệ, không ảnh hưởng cách tính nào. Mẫu số = doanh thu thuần tháng này (chưa SST). Số nhân công lấy từ «Chi phí vận hành»; bao bì = tiền nhập hàng của nhà cung cấp «bao bì», vệ sinh = «Nước rửa chén · đồ vệ sinh» trong chi phí vận hành. Bấm vào thẻ để mở chi phí vận hành.", ""]
+["只是查看占比，不影响任何计算。分母＝本月净营业额（不含 SST）。人工数字来自「运营开销」；包装＝进货单里「包装」供应商的金额，清洁＝运营开销「洗碗水·清洁用品」。点卡片去运营开销。", "Chỉ để xem tỷ lệ, không ảnh hưởng cách tính nào. Mẫu số = doanh thu thuần tháng này (chưa SST). Số nhân công lấy từ «Chi phí vận hành»; bao bì = tiền nhập hàng của nhà cung cấp «bao bì», vệ sinh = «Nước rửa chén · đồ vệ sinh» trong chi phí vận hành. Bấm vào thẻ để mở chi phí vận hành.", ""],
+["{} · 包装 {} · 餐巾纸 {} · 耗材合计 {}（煤气/清洁/卷纸没分项）", "{} · bao bì {} · giấy ăn {} · tổng vật tư {} (gas/vệ sinh/giấy cuộn không chia mục)", ""],
+["{} · 包装 {} · 餐巾纸 {} · 煤气 {} · 洗碗水·清洁·厕纸 {} · 卷纸 {}", "{} · bao bì {} · giấy ăn {} · gas {} · nước rửa chén/vệ sinh/giấy vệ sinh {} · giấy cuộn {}", ""],
+["只是查看占比，不影响任何计算。分母＝本月净营业额（不含 SST）。人工数字来自「运营开销」；包装与清洁耗材＝包装＋餐巾纸＋煤气＋洗碗水·清洁用品（含厕纸）＋复印卷纸，不管记在食材成本还是运营开销，这里只是加起来看。点卡片去运营开销。", "Chỉ để xem tỷ lệ, không ảnh hưởng cách tính nào. Mẫu số = doanh thu thuần tháng này (chưa SST). Số nhân công lấy từ «Chi phí vận hành»; bao bì & vệ sinh = bao bì + giấy ăn + gas + nước rửa chén/đồ vệ sinh (gồm giấy vệ sinh) + giấy cuộn, dù ghi ở giá vốn hay chi phí vận hành, ở đây chỉ cộng lại để xem. Bấm vào thẻ để mở chi phí vận hành.", ""]
 ];
 window.I18N_WD={"vi": ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"], "my": ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"]};
