@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk251";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk252";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -3610,7 +3610,7 @@ function buildAggregate(){
   // 把所有分店合并成一个只读的汇总视图
   const ids=branchIds();
   const agg={items:[],recipes:[],subRecipes:[],moves:[],vendors:[],payables:[],stocktakes:[],staff:[],sales:[],
-    purchases:[],grn:[],transfers:[],staffLoans:[],wasteLog:[],offers:[],staffMeals:[],monthEnd:[],
+    purchases:[],grn:[],transfers:[],staffLoans:[],wasteLog:[],offers:[],staffMeals:[],monthEnd:[],gridCat:{},gridMonths:[],gridMonthAuto:'x',
     opex:{rent:0,commission:0,salaries:0,epf:0,socso:0,eis:0,levy:0,ot:0,electricity:0,water:0,gas:0,marketing:0,maintenance:0,wifi:0,rubbish:0,possaas:0,accounting:0,repair:0},
     fin:{posGross:0},audit:[]};
   // 合并库存：同名品项数量与库存值相加，成本用加权
@@ -3624,6 +3624,10 @@ function buildAggregate(){
     b.staff&&b.staff.forEach(s=>agg.staff.push({...s,_branch:id}));
     b.payables.forEach(p=>agg.payables.push({...p}));
     ['purchases','grn','transfers','staffLoans','wasteLog','offers','staffMeals','monthEnd'].forEach(k=>{(b[k]||[]).forEach(r=>agg[k].push({...r,_branch:id}));});
+    /* mk252：汇总视图也要有供应商/品项/月份，进货单、退货补货、月末盘点才看得到全部分店的总数（只读，不会存回去） */
+    (b.vendors||[]).forEach(v=>{if(!agg.vendors.some(x=>x.name===v.name))agg.vendors.push({...v});});
+    Object.keys(b.gridCat||{}).forEach(sp=>{const cat=agg.gridCat[sp]=agg.gridCat[sp]||[];(b.gridCat[sp]||[]).forEach(c=>{if(!cat.some(x=>x.name===c.name))cat.push({...c});});});
+    (b.gridMonths||[]).forEach(m=>{if(!agg.gridMonths.includes(m))agg.gridMonths.push(m);});
     b.items.forEach(it=>{
       if(!itemMap[it.name]){itemMap[it.name]={...it,qty:0,batches:[]};itemMap[it.name]._costQtySum=0;itemMap[it.name]._costSum=0;}
       const a=itemMap[it.name];a.qty+=it.qty;a._costSum+=it.qty*it.cost;a._costQtySum+=it.qty;
@@ -8759,6 +8763,9 @@ function pgLedger(mod){
     const sumFood=isME?(monthEndValue(tm)||0):sumAll;   // 月末盘点：食材库存（开销品不算）
     const sumM=isME?sumFood:sumAll,sumOp=isME?Math.max(0,sumAll-sumFood):0;
     const mtabs=`<div class="seg mtabs nox" style="flex-wrap:wrap;margin:0 0 8px;">${lmonths.map(m=>`<button class="${m===tm?'active':''}" onclick="mTap('${m}')" onpointerdown="mLP(event,'${m}','${mod}')" onpointerup="mLPc()" onpointerleave="mLPc()" onpointercancel="mLPc()" oncontextmenu="return false">${monthLabel(m)}</button>`).join('')}${writable?`<button onclick="addGridMonth()">+ ${zh?"月份":"Month"}</button>`:''}</div>`;
+    let outBreak='';
+    if(isAgg()&&mod==='purchase'){const by={};arr.forEach(r=>{if((r.date||'').slice(0,7)!==tm)return;const o=by[r._branch]=by[r._branch]||{c:0,x:0};const p=+r.price||0;if(opexPurKey(r))o.x+=p;else o.c+=p;});
+      outBreak=`<div class="card" style="padding:10px 12px;margin:8px 0;"><div class="mini" style="margin-bottom:6px;"><b>${zh?'各分店':'By outlet'}</b> · ${monthLabel(tm)}</div>${branchIds().map(id=>{const o=by[id]||{c:0,x:0};const ob=OUTLETS.find(z=>z.id===id);return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-top:1px solid var(--line,#eee);"><span>${oEsc(ob?(zh?ob.name:(ob.en||ob.name)):id)}</span><span>${money(o.c+o.x)} <span class="mini">(COGS ${money(o.c)} · OpEx ${money(o.x)})</span></span></div>`;}).join('')}</div>`;}
     let cogsM=0,opexM=0;if(mod==='purchase'){arr.forEach(r=>{if((r.date||'').slice(0,7)!==tm)return;const p=+r.price||0;if(opexPurKey(r))opexM+=p;else cogsM+=p;});}
     const q=(supQuery||'').toLowerCase();
     const cards=rows.map(r=>{const v=r.v;
@@ -8774,6 +8781,7 @@ function pgLedger(mod){
       <div class="grid g3 sup-sum"><div class="kpi"><div class="k">${zh?'今日':'Today'}</div><div class="v sm">${money(sumT)}</div><div class="mini">${nSup}/${rows.length} ${zh?'家已录入':'suppliers'}</div></div>
         <div class="kpi"><div class="k">${monthLabel(tm)}${isME?(zh?' 食材库存':' stock'):(zh?' 总额':' total')}</div><div class="v sm">${money(sumM)}</div><div class="mini">${nMon}/${rows.length} ${zh?'家有记录':'suppliers'}${mod==='purchase'&&(cogsM+opexM)>0.004?(zh?`<br>食材 COGS ${money(cogsM)}<br>开销 OpEx ${money(opexM)}`:`<br>COGS ${money(cogsM)}<br>OpEx ${money(opexM)}`):''}${sumOp>0.004?(zh?` · 开销品 ${money(sumOp)} 不算`:` · OpEx ${money(sumOp)} excluded`):''}</div></div>
         <div class="kpi sup-sum-3"><div class="k">${zh?'供应商':'Suppliers'}</div><div class="v sm">${rows.length}</div><div class="mini">${zh?'点下面一家开始录':'tap one to start'}</div></div></div>
+      ${outBreak}
       <input class="sup-search" type="search" placeholder="${zh?'搜索供应商…':'Search suppliers…'}" value="${oEsc(supQuery||'')}" oninput="supFilter(this.value)" autocomplete="off">
       <div class="hint" style="margin-top:8px;">${zh?"点一家 → 选月份 → 直接在表格填数量，今天录过的会排在最前面。":"Tap a supplier → pick a month → type quantities. Suppliers entered today come first."}</div>
       ${writable?`<div class="dv-tools">${mod==='monthend'?`<button class="btn brand sm" onclick="meiImport()">${zh?'导入 Excel 盘点':'Import Excel count'}</button>`:''}${mod==='purchase'&&AUTH()?`<button class="btn brand sm" onclick="invScan('')">${zh?'拍照识别':'Scan invoice'}</button>`:''}<button class="btn ghost sm" onclick="addSupplier()">+ ${zh?"新增供应商":"Add Supplier"}</button>${actm([{l:supManage?(zh?'完成管理':'Done managing'):(zh?'管理供应商（改名/删除）':'Manage suppliers'),on:'supManage=!supManage;render()'},{l:zh?'批量导入':'Bulk import',on:"bulkAddForm('supplier')"},sups.length&&{l:zh?'清空全部':'Clear all',on:'clearSuppliers()',danger:true}])}</div>`:''}
