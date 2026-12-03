@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk254";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk255";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -3927,6 +3927,7 @@ const OKR_PUR11=[
 ["(中央)TCY OKR SB", "Sweet & Sour Sauce 咕佬肉酱", "2026-11-21", 4.0, 0, 26.0, "IV-01280"],
 ["(中央)TCY OKR SB", "Sweet & Sour Sauce 咕佬肉酱", "2026-11-22", 8.0, 0, 52.0, "IV-01284"],
 ["(中央)TCY OKR SB", "Sweet & Sour Sauce 咕佬肉酱", "2026-11-24", 4.0, 0, 26.0, "IV-01288"],
+["(中央)TCY OKR SB", "Sweet & Sour Sauce 咕佬肉酱", "2026-11-25", 4.0, 0, 26.0, "IV-01293"],
 ["(中央)TCY OKR SB", "Sweet & Sour Sauce 咕佬肉酱", "2026-11-26", 4.0, 0, 26.0, "IV-01295"],
 ["(中央)TCY OKR SB", "Sweet & Sour Sauce 咕佬肉酱", "2026-11-28", 6.0, 0, 39.0, "IV-01304"],
 ["(中央)TCY OKR SB", "Sweet & Sour Sauce 咕佬肉酱", "2026-11-29", 6.0, 0, 39.0, "IV-01312"],
@@ -4128,6 +4129,7 @@ const OKR_PUR11=[
 ["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-05", 5.0, 4.9, 98.98, "IV00048489"],
 ["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-06", 20.0, 19.8, 239.58, "IV00048528"],
 ["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-06", 6.0, 5.7, 115.14, "IV00048528"],
+["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-07", 40.0, 39.5, 477.95, "IV00048582"],
 ["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-07", 12.0, 10.7, 216.14, "IV00048582"],
 ["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-08", 30.0, 25.0, 302.5, "IV00048629"],
 ["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-08", 13.0, 11.5, 232.3, "IV00048629"],
@@ -4150,6 +4152,7 @@ const OKR_PUR11=[
 ["(松)LC FROZEN SB", "白须公 Baung （Catfish）", "2026-11-17", 5.0, 5.1, 147.9, "IV00049025"],
 ["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-18", 40.0, 29.6, 358.16, "IV00049065"],
 ["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-18", 12.0, 10.5, 212.1, "IV00049065"],
+["(松)LC FROZEN SB", "白须公 Baung （Catfish）", "2026-11-18", 0, 9.0, 261.0, "IV00049065"],
 ["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-20", 32.0, 24.0, 290.4, "IV00049155"],
 ["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-20", 5.0, 4.6, 92.92, "IV00049155"],
 ["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-21", 38.0, 35.5, 429.55, "IV00049196"],
@@ -4160,9 +4163,16 @@ const OKR_PUR11=[
 ["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-23", 12.0, 10.3, 208.06, "IV00049294"],
 ["(松)LC FROZEN SB", "白须公 Baung （Catfish）", "2026-11-23", 5.0, 5.4, 156.6, "IV00049294"],
 ["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-24", 44.0, 43.0, 520.3, "IV00049342"],
+["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-26", 10.0, 10.0, 202.0, "IV0004924"],
 ["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-27", 30.0, 24.3, 294.03, "IV000049459"],
 ["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-28", 41.0, 32.4, 392.04, "IV00049520"],
 ["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-28", 10.0, 8.7, 175.74, "IV00049520"],
+["(松)LC FROZEN SB", "白须公 Baung （Catfish）", "2026-11-28", 4.0, 3.9, 113.1, "IV00049520"],
+["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-29", 32.0, 18.5, 223.85, "IV00049568"],
+["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-29", 12.0, 11.0, 222.2, "IV00049568"],
+["(松)LC FROZEN SB", "松鱼头 Big Head Carp", "2026-11-30", 30.0, 25.8, 312.18, "IV00049607"],
+["(松)LC FROZEN SB", "红非洲 Red Tilapia", "2026-11-30", 12.0, 14.7, 296.94, "IV00049607"],
+["(松)LC FROZEN SB", "白须公 Baung （Catfish）", "2026-11-30", 3.0, 3.2, 92.8, "IV00049607"],
 ["(松)LC FROZEN SB", "大头虾 Scampi U5", "2026-11-30", 0, 10.0, 780.0, "IV00049607"],
 ["(啤酒) MHML TRADING SB", "黑狗 Guinness（640ml x 12 / ctn）", "2026-11-20", 1.0, 0, 212.4, "IV-110015"],
 ["(啤酒) MHML TRADING SB", "老虎 Tiger （640ml x 12 / ctn）", "2026-11-20", 4.0, 0, 754.8, "IV-110015"],
@@ -4327,7 +4337,7 @@ function papaPurOnce(oid){
 }
 function okrPurOnce(oid){   // OKR(b1) 2026-11 进货单：业主发来的 Excel 一次性导入；并先撤掉之前误导入的 10 月（业主给错文件）（做法同 papaPurOnce，运行时按名字对供应商/品项）
   if(oid!=='b1'||!curUser||!['owner','hrmgr','area'].includes(curUser.role))return false;
-  const b=DB[oid];if(!b||b._okrPur11===1||!Array.isArray(b.items))return false;
+  const b=DB[oid];if(!b||b._okrPur11b===1||!Array.isArray(b.items))return false;
   const prev=curOutlet;curOutlet=oid;const errs=[];
   try{
     b.purchases=b.purchases||[];b.gridCat=b.gridCat||{};b.gridInv=b.gridInv||{};b.vendors=b.vendors||[];
@@ -4376,7 +4386,7 @@ function okrPurOnce(oid){   // OKR(b1) 2026-11 进货单：业主发来的 Excel
       wrote++;tot+=amt;}catch(e){errs.push(name+' '+date+'：'+(e&&e.message||e));}});
     let pcAuto=0;try{b.priceReview=b.priceReview||{};priceChanges().forEach(c=>{if(String(c.date).startsWith('2026-11')&&!b.priceReview[c.key]){b.priceReview[c.key]={st:'ok',ts:Date.now(),by:'系统导入'};pcAuto++;}});}catch(e){}   // 11 月内部的涨跌价是历史数据，不要一次堆几百条「待核对」（11 月和 10 月之间的真实变动仍会出现）
     if(errs.length&&wrote===0&&b._okrPur11err===errs[0])return false;
-    if(!errs.length)b._okrPur11=1;else b._okrPur11err=errs[0];
+    if(!errs.length)b._okrPur11b=1;else b._okrPur11err=errs[0];
     try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入进货单（OKR 11月，业主发来的 Excel）',detail:(undone?`撤掉误导入的 10 月 ${undone} 笔；`:'')+`写入 ${wrote} 笔，合计 ${tot.toFixed(2)}`+(pcAuto?`；11 月内部 ${pcAuto} 条价格变动已自动标「确认」`:'')+(skip?`；${skip} 笔这一格原来已有记录，没覆盖`:'')+(newSup.length?`；新增供应商：${newSup.join('、')}`:'')+(fuzzy.length?`；对到系统已有品项：${fuzzy.join('、')}`:'')+(created.length?`；新增品项：${created.join('、')}`:'')+(errs.length?`；出错 ${errs.length} 笔（下次登录会再试）：${errs.slice(0,3).join('；')}`:''),old:'',new:''});}catch(e){}
     return true;
   }finally{curOutlet=prev;}
