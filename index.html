@@ -2526,8 +2526,8 @@ function papaMeOnce(oid){
   if(oid!=='b2'||!curUser||!['owner','hrmgr','area'].includes(curUser.role))return false;
   const b=DB[oid];if(!b||b._papaMe11===1)return false;
   const M=PAPA_ME11.month,date=gridDates('monthend','',M)[0];
-  b.monthEnd=b.monthEnd||[];b._papaMe11=1;
-  if(b.monthEnd.some(r=>(r.date||'').slice(0,7)===M)){try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入月末盘点（PAPA 11月）',detail:'11月已经有盘点记录，没有自动导入',old:'',new:''});}catch(e){}return true;}
+  b.monthEnd=b.monthEnd||[];
+  if(b.monthEnd.some(r=>(r.date||'').slice(0,7)===M)){b._papaMe11=1;try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入月末盘点（PAPA 11月）',detail:'11月已经有盘点记录，没有自动导入',old:'',new:''});}catch(e){}return true;}
   b.gridCat=b.gridCat||{};b.items=b.items||[];b.vendors=b.vendors||[];b.meiAlias=b.meiAlias||{};
   let imax=Math.max(0,...b.items.map(i=>+i.id||0)),vmax=Math.max(0,...b.vendors.map(v=>+v.id||0)),k=0;const added=[];
   const catn=s=>{const m=/^[（(]([^）)]+)[）)]/.exec(s);return m?m[1]:'杂货';};
@@ -2548,6 +2548,7 @@ function papaMeOnce(oid){
     else{rec={supplier:sup,date,cid:c.cid,item:c.name,code:c.code||'',qty,weight:0,unitPrice:unit,price:amt,note:'',uom:c.uom||'',invoice:''};if(opx)rec.opex=1;b.monthEnd.push(rec);}
     if(opx)op+=amt;else food+=amt;
     b.meiAlias[meiKey(al)]={sup,name:c.name};});
+  b._papaMe11=1;   // 全部写完才标记（中途出错就下次登录再试）
   try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入月末盘点（PAPA 11月，业主发来的 Excel）',detail:`${PAPA_ME11.rows.length} 项：食材库存 ${food.toFixed(2)}，开销品 ${op.toFixed(2)}（算运营开销）`+(added.length?`；新增品项：${added.join('、')}`:''),old:'',new:''});}catch(e){}
   return true;
 }
@@ -5141,6 +5142,7 @@ const OPEX_PUR_FROM='2026-12';   /* 业主：11 月的数不要动，从 12 月�
 function opexPurOn(m){return String(m||'')>=OPEX_PUR_FROM;}
 function opexPurKey(r){
   if(!r)return null;const n=String(r.item||'');
+  if(/napkin|nappkin|餐巾纸/i.test(n))return null;   /* mk246：业主定——餐巾纸算食材成本，就算放在「洗洁精纸巾煤气」那家下面也一样 */
   if(!OPEX_SUPPLIERS.includes(r.supplier)&&!OPEX_ITEM_RE.test(n))return null;
   if(/\bgas\b|煤气/i.test(n))return 'gas';
   if(/themarl|thermal|printer roll|卷纸|receipt roll/i.test(n))return 'paper';
@@ -7567,7 +7569,7 @@ async function setGridQty(mod,sup,cid,date,val){
   const cat=gridCatRow(sup,cid);const item=cat?cat.name:'';const unit=gridUnitPrice(mod,sup,cid,date.slice(0,7));
   let rec=arr.find(r=>r.supplier===sup&&r.cid===cid&&r.date===date);const oldQty=rec?+rec.qty||0:0;
   if(qty<=0){if(rec){if(mod==='purchase')unreceivePur(rec);if(mod==='monthend'&&+rec.pcs>0){rec.qty=0;rec.price=0;}else arr.splice(arr.indexOf(rec),1);}}
-  else{if(!rec){rec={supplier:sup,date,cid,item,code:cat?cat.code:'',qty:0,weight:0,unitPrice:unit,price:0,note:''};arr.push(rec);}
+  else{if(!rec){rec={supplier:sup,date,cid,item,code:cat?cat.code:'',qty:0,weight:0,unitPrice:unit,price:0,note:''};if(mod==='monthend'&&opexPurKey(rec))rec.opex=1;arr.push(rec);}   /* mk246：新建的月末盘点记录若是开销品，打上标记 */
     rec.cid=cid;rec.item=item;rec.unitPrice=unit;rec.qty=qty;rec.price=+(qty*unit).toFixed(2);if(mod==='monthend'){delete rec.cu;delete rec.cq;delete rec.cn;}   /* 多单位显示字段只由卡片视图的 meCount 重新写 */ if(cat){rec.code=cat.code;rec.uom=cat.uom||'';}rec.invoice=gridInv(mod,sup,date);
     if(mod==='purchase'){const dq=qty-oldQty;if(dq>0)invReceive(item,dq,dq*unit,null,null,date);else if(dq<0)invUnreceive(item,-dq,(-dq)*unit,rec);}}
   gridRecalc(mod,sup);gridSave(mod,sup); // 即时算合计；存档延后防卡
