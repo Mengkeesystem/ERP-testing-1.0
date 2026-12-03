@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk250";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk251";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2575,9 +2575,11 @@ function papaMeFixOnce(oid){
   if(log.length)try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'月末盘点品项合并（业主指定）',detail:log.join('；'),old:'',new:''});}catch(e){}
   return true;
 }
-/* mk249：PAPA（b2）2026 年 11 月进货单——业主发来的 Excel（11月 PAPA 进货记录）整理好，一次性写进「进货单」。
-   行：[供应商, 品项(系统名；系统里没有的用 Excel 原名并新增), 日期, 数量(鱼类＝条数), 重量(只有鱼类), 金额, 发票号]。金额照 Excel（不是数量×单价重算）。
-   同一天同一品项在 Excel 里分几行（不同发票）的已加在一起。写法同手动输入（入库、鱼类条数照常跟着走；不建有效期批次）；这一格已经有记录的不覆盖。 */
+/* mk249–251：PAPA（b2）2026 年 11 月进货单——业主发来的 Excel（11月 PAPA 进货记录）整理好，一次性写进「进货单」。
+   行：[供应商, 品项, 日期, 数量(鱼类＝条数), 重量(只有鱼类), 金额, 发票号]。金额照 Excel；同日同品项分几张发票的已相加。
+   mk251：系统里的真实供应商/品项名字和开发这边的种子不完全一样（例如洗洁精那家被业主改名），所以运行时才去对：
+   供应商＝名字一样，或开头的「(中文标签)」一样；品项＝同供应商里 名字/词一样/中文名一样/词完全包含，再不行才看别家有没有「完全同名」的（用它的名字，库存跟着并），都没有才新增。
+   这一格（供应商+日期+同一品项）已经有记录的不覆盖。写法同手动输入（入库、鱼类条数照常；不建有效期批次）。 */
 const PAPA_PUR11=[
 ["(菜)SUNNY KHOR FOOD TRADING SB", "Sawi 菜心", "2026-11-01", 1.0, 0, 3.0, ""],
 ["(菜)SUNNY KHOR FOOD TRADING SB", "Sawi 菜心", "2026-11-03", 1.0, 0, 3.0, ""],
@@ -3077,22 +3079,22 @@ const PAPA_PUR11=[
 ["(洗洁精纸巾煤气) Detergent & Tissue& G", "漂白水 Bleach", "2026-11-23", 1.0, 0, 15.0, ""],
 ["(洗洁精纸巾煤气) Detergent & Tissue& G", "洗手液 Handwash", "2026-11-23", 1.0, 0, 22.0, ""],
 ["(洗洁精纸巾煤气) Detergent & Tissue& G", "抹地水 Floor Cleaner", "2026-11-23", 1.0, 0, 28.0, ""],
-["Paperall Marketing", "Napkin 餐巾纸", "2026-11-11", 5.0, 0, 300.0, "26110345"],
-["Paperall Marketing", "Jumbo Roll 厕纸", "2026-11-11", 1.0, 0, 84.0, "26110345"],
-["(包装) Packaging", "GAS", "2026-11-02", 4.0, 0, 96.0, ""],
-["(包装) Packaging", "GAS", "2026-11-04", 2.0, 0, 48.0, ""],
-["(包装) Packaging", "GAS", "2026-11-07", 3.0, 0, 72.0, ""],
-["(包装) Packaging", "GAS", "2026-11-09", 3.0, 0, 72.0, ""],
-["(包装) Packaging", "GAS", "2026-11-13", 4.0, 0, 96.0, ""],
-["(包装) Packaging", "GAS", "2026-11-14", 6.0, 0, 144.0, ""],
-["(包装) Packaging", "GAS", "2026-11-20", 2.0, 0, 48.0, ""],
-["(包装) Packaging", "GAS", "2026-11-23", 3.0, 0, 72.0, ""],
-["(包装) Packaging", "GAS", "2026-11-25", 4.0, 0, 96.0, ""],
-["(包装) Packaging", "GAS", "2026-11-27", 5.0, 0, 120.0, ""],
-["(包装) Packaging", "GAS", "2026-11-28", 2.0, 0, 48.0, ""],
-["(包装) Packaging", "GAS", "2026-11-30", 5.0, 0, 120.0, ""]];
-/* mk250：mk249 第一版导入里放错/改名的行（洗洁精那张表其实有三个小表：洗碗水等／餐巾纸+厕纸／煤气，第一版全当成第一个表；中央的酱油/蚝油/食油业主要求并进已有品项）。已经跑过第一版的店，先把这些行撤掉（库存扣回）再写正确的。 */
-const PAPA_PUR11_OLD=[
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "Napkin 餐巾纸", "2026-11-11", 5.0, 0, 300.0, "26110345"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "Jumbo Roll 厕纸", "2026-11-11", 1.0, 0, 84.0, "26110345"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-02", 4.0, 0, 96.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-04", 2.0, 0, 48.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-07", 3.0, 0, 72.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-09", 3.0, 0, 72.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-13", 4.0, 0, 96.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-14", 6.0, 0, 144.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-20", 2.0, 0, 48.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-23", 3.0, 0, 72.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-25", 4.0, 0, 96.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-27", 5.0, 0, 120.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-28", 2.0, 0, 48.0, ""],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "GAS", "2026-11-30", 5.0, 0, 120.0, ""]];
+/* 第一版（mk249/250）写过、但和现在不一样的行：先撤掉（库存扣回）再写新的 */
+const PAPA_PUR11_PREV=[
 ["(中央)TCY OKR SB", "Soya Sauce A(Yellow) 蒸鱼生抽(黄盖)", "2026-11-01", 1.0, 0, 25.0, "IV-01201"],
 ["(中央)TCY OKR SB", "Soya Sauce A(Yellow) 蒸鱼生抽(黄盖)", "2026-11-02", 5.0, 0, 125.0, ""],
 ["(中央)TCY OKR SB", "Soya Sauce A(Yellow) 蒸鱼生抽(黄盖)", "2026-11-03", 5.0, 0, 125.0, ""],
@@ -3120,42 +3122,79 @@ const PAPA_PUR11_OLD=[
 ["(洗洁精纸巾煤气) Detergent & Tissue& G", "洗碗水 Dishwash", "2026-11-25", 4.0, 0, 96.0, ""],
 ["(洗洁精纸巾煤气) Detergent & Tissue& G", "洗碗水 Dishwash", "2026-11-27", 5.0, 0, 120.0, ""],
 ["(洗洁精纸巾煤气) Detergent & Tissue& G", "洗碗水 Dishwash", "2026-11-28", 2.0, 0, 48.0, ""],
-["(洗洁精纸巾煤气) Detergent & Tissue& G", "洗碗水 Dishwash", "2026-11-30", 5.0, 0, 120.0, ""]];
-const PAPA_PUR11_OLDNEW=["Soya Sauce A(Yellow) 蒸鱼生抽(黄盖)","Qing Ting Oyster Flavoured Sauce 蜻蜓蚝油 4.5KG","Cooking Oil 食油 17Kg"];
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "洗碗水 Dishwash", "2026-11-30", 5.0, 0, 120.0, ""],
+["Paperall Marketing", "Napkin 餐巾纸", "2026-11-11", 5.0, 0, 300.0, "26110345"],
+["Paperall Marketing", "Jumbo Roll 厕纸", "2026-11-11", 1.0, 0, 84.0, "26110345"],
+["(包装) Packaging", "GAS", "2026-11-02", 4.0, 0, 96.0, ""],
+["(包装) Packaging", "GAS", "2026-11-04", 2.0, 0, 48.0, ""],
+["(包装) Packaging", "GAS", "2026-11-07", 3.0, 0, 72.0, ""],
+["(包装) Packaging", "GAS", "2026-11-09", 3.0, 0, 72.0, ""],
+["(包装) Packaging", "GAS", "2026-11-13", 4.0, 0, 96.0, ""],
+["(包装) Packaging", "GAS", "2026-11-14", 6.0, 0, 144.0, ""],
+["(包装) Packaging", "GAS", "2026-11-20", 2.0, 0, 48.0, ""],
+["(包装) Packaging", "GAS", "2026-11-23", 3.0, 0, 72.0, ""],
+["(包装) Packaging", "GAS", "2026-11-25", 4.0, 0, 96.0, ""],
+["(包装) Packaging", "GAS", "2026-11-27", 5.0, 0, 120.0, ""],
+["(包装) Packaging", "GAS", "2026-11-28", 2.0, 0, 48.0, ""],
+["(包装) Packaging", "GAS", "2026-11-30", 5.0, 0, 120.0, ""]];
+const PAPA_PUR11_MADE=["Soya Sauce A(Yellow) 蒸鱼生抽(黄盖)","Qing Ting Oyster Flavoured Sauce 蜻蜓蚝油 4.5KG","Cooking Oil 食油 17Kg","(小洋葱) Bawang Kecil","Uniform 制服"];
+function _pTok(n){const s=String(n||'').toLowerCase();return {en:new Set((s.match(/[a-z0-9]+/g)||[]).filter(w=>w.length>=3)),cn:new Set(s.match(/[\u4e00-\u9fff]{2,}/g)||[])};}
+function _pSame(a,b){return a.size===b.size&&[...a].every(x=>b.has(x));}
+function _pSub(a,b){return a.size>0&&[...a].every(x=>b.has(x));}
+function papaFindItem(cat,name){   // 在一家供应商的品项表里找「这一样」：先精确，再慢慢放宽，且必须只有一个候选才算
+  let c=cat.find(x=>x.name===name)||cat.find(x=>meiKey(x.name)===meiKey(name));if(c)return c;
+  const t=_pTok(name);const steps=[
+    x=>{const u=_pTok(x.name);return t.cn.size>0&&_pSame(t.cn,u.cn)&&(t.en.size===0||u.en.size===0||[...t.en].some(w=>u.en.has(w)));},
+    x=>{const u=_pTok(x.name);return t.en.size>0&&_pSame(t.en,u.en)&&_pSame(t.cn,u.cn);},
+    x=>{const u=_pTok(x.name);return (t.cn.size>0&&u.cn.size>0&&_pSub(u.cn,t.cn)||_pSub(t.cn,u.cn)&&t.cn.size>0)&&(_pSame(t.en,u.en)||_pSub(t.en,u.en)||_pSub(u.en,t.en));}];
+  for(const f of steps){const hit=cat.filter(f);if(hit.length===1)return hit[0];if(hit.length>1)return null;}
+  return null;
+}
 function papaPurOnce(oid){
   if(oid!=='b2'||!curUser||!['owner','hrmgr','area'].includes(curUser.role))return false;
-  const b=DB[oid];if(!b||b._papaPur11b===1||!Array.isArray(b.items))return false;
-  const prev=curOutlet;curOutlet=oid;
+  const b=DB[oid];if(!b||b._papaPur11c===1||!Array.isArray(b.items))return false;
+  const prev=curOutlet;curOutlet=oid;const errs=[];
   try{
-    let undone=0;
-    if(b._papaPur11===1){   // mk249 第一版已经跑过：先把放错的行撤掉（库存扣回），再写正确的
-      b.purchases=b.purchases||[];
-      PAPA_PUR11_OLD.forEach(([sup,name,date,qty,wt,amt])=>{
-        const c=ensureGridCat(sup).find(x=>x.name===name);if(!c)return;
-        const rec=b.purchases.find(r=>r.supplier===sup&&r.cid===c.cid&&r.date===date&&Math.abs((+r.price||0)-amt)<0.005);if(!rec)return;
-        unreceivePur(rec);b.purchases.splice(b.purchases.indexOf(rec),1);undone++;});
-      const cc=ensureGridCat('(中央)TCY OKR SB');
-      PAPA_PUR11_OLDNEW.forEach(nm=>{const c=cc.find(x=>x.name===nm);if(!c||b.purchases.some(r=>r.cid===c.cid))return;
-        cc.splice(cc.indexOf(c),1);const it=b.items.find(i=>i.name===nm&&Math.abs(+i.qty||0)<0.001);if(it)b.items.splice(b.items.indexOf(it),1);});
-    }
-    b.purchases=b.purchases||[];b.gridCat=b.gridCat||{};b.gridInv=b.gridInv||{};let k=0,imax=Math.max(0,...b.items.map(i=>+i.id||0));
+    b.purchases=b.purchases||[];b.gridCat=b.gridCat||{};b.gridInv=b.gridInv||{};b.vendors=b.vendors||[];
+    const vnames=()=>b.vendors.map(v=>v.name);
+    const tagOf=s=>{const m=/^[（(]([^）)]+)[）)]/.exec(String(s||'').trim());return m?m[1]:'';};
+    const supOf=nm=>{const vs=vnames();if(vs.includes(nm))return nm;const t=tagOf(nm);const hit=t?vs.filter(v=>tagOf(v)===t):[];if(hit.length===1)return hit[0];
+      const mk=vs.find(v=>meiKey(v)===meiKey(nm));return mk||null;};
+    // ① 撤掉第一版放错的/放到不存在的供应商名下的（库存扣回）
+    let undone=0;const keyOf=(s,n,d,a)=>s+'\u0001'+n+'\u0001'+d+'\u0001'+(+a).toFixed(2);
+    const prevKeys=new Set(PAPA_PUR11_PREV.map(r=>keyOf(r[0],r[1],r[2],r[5])));const newKeys=new Set(PAPA_PUR11.map(r=>keyOf(r[0],r[1],r[2],r[5])));
+    const had1=b._papaPur11===1||b._papaPur11b===1||b.purchases.some(r=>/^cpu11/.test(r.cid||''));
+    if(had1){const vs=new Set(vnames());
+      b.purchases.slice().forEach(rec=>{const k=keyOf(rec.supplier,rec.item,rec.date,rec.price);
+        if(prevKeys.has(k)||(newKeys.has(k)&&!vs.has(rec.supplier))){try{unreceivePur(rec);}catch(e){}b.purchases.splice(b.purchases.indexOf(rec),1);undone++;}});
+      Object.keys(b.gridCat).forEach(sp=>{const cat=b.gridCat[sp];if(!Array.isArray(cat))return;
+        b.gridCat[sp]=cat.filter(c=>{if(!(/^cpu11/.test(c.cid||'')||PAPA_PUR11_MADE.includes(c.name)))return true;return b.purchases.some(r=>r.cid===c.cid&&r.supplier===sp);});});
+      PAPA_PUR11_MADE.forEach(nm=>{const used=Object.values(b.gridCat).some(a=>Array.isArray(a)&&a.some(c=>c.name===nm));const it=b.items.find(i=>i.name===nm);if(!used&&it&&Math.abs(+it.qty||0)<0.001)b.items.splice(b.items.indexOf(it),1);});
+      Object.keys(b.gridCat).forEach(sp=>{if(!vnames().includes(sp)&&!b.gridCat[sp].length)delete b.gridCat[sp];});}
+    // ② 写入
+    let wrote=0,skip=0,tot=0;const created=[],fuzzy=[];
+    const imax0=Math.max(0,...b.items.map(i=>+i.id||0));let imax=imax0;
     const catn=s=>{const m=/^[（(]([^）)]+)[）)]/.exec(s);return m?m[1]:'杂货';};
-    let wrote=0,skip=0,tot=0;const created=[];
-    PAPA_PUR11.forEach(([sup,name,date,qty,wt,amt,inv])=>{
+    PAPA_PUR11.forEach(([sup0,name,date,qty,wt,amt,inv])=>{try{
+      let sup=supOf(sup0);if(!sup){b.vendors.push({id:Math.max(0,...b.vendors.map(v=>+v.id||0))+1,name:sup0,terms:30});sup=sup0;}
       const cat=ensureGridCat(sup);
-      let c=cat.find(x=>x.name===name)||cat.find(x=>meiKey(x.name)===meiKey(name));
-      if(!c){let h=5381;for(const ch of sup+'|'+name)h=((h*33)^ch.charCodeAt(0))>>>0;c={cid:'cpu11'+h.toString(36),name,code:'',uom:'',spec:'',price:0};   /* 编号由 供应商+品名 算出：固定、不会和别的品项撞 */
-        cat.push(c);created.push(sup.replace(/^\(.*?\)\s*/,'')+'｜'+name);
-        if(!b.items.some(i=>i.name===name))b.items.push({id:++imax,name,unit:'unit',buyUnit:'unit',conv:1,qty:0,cost:0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:''});}
-      if(b.purchases.some(r=>r.supplier===sup&&r.cid===c.cid&&r.date===date)){skip++;return;}
+      let c=papaFindItem(cat,name);
+      if(c&&c.name!==name&&!fuzzy.includes(name))fuzzy.push(name+'→'+c.name);
+      if(!c){   // 别家供应商里「完全同名」的品项：用它的名字（库存/成本按品名共用，等于并进去）
+        let nm2=name;const other=b.items.find(i=>i.name===name||meiKey(i.name)===meiKey(name));if(other)nm2=other.name;
+        let h=5381;for(const ch of sup+'|'+nm2)h=((h*33)^ch.charCodeAt(0))>>>0;
+        c={cid:'cpu11'+h.toString(36),name:nm2,code:'',uom:'',spec:'',price:0};cat.push(c);
+        if(!other){created.push(sup.replace(/^\(.*?\)\s*/,'')+'｜'+nm2);b.items.push({id:++imax,name:nm2,unit:'unit',buyUnit:'unit',conv:1,qty:0,cost:0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:''});}}
+      if(b.purchases.some(r=>r.supplier===sup&&r.date===date&&(r.cid===c.cid||r.item===c.name))){skip++;return;}
       const fish=FISH_SUPPLIERS.includes(sup),drive=fish?wt:qty;
       const rec={supplier:sup,date,cid:c.cid,item:c.name,code:c.code||'',qty,weight:wt,unitPrice:drive>0?+(amt/drive).toFixed(4):0,price:amt,note:'',uom:c.uom||'',invoice:inv||''};
       b.purchases.push(rec);
       if(inv){const gk='purchase|'+sup+'|'+date;if(b.gridInv[gk]==null)b.gridInv[gk]=inv;}
       if(drive>0&&amt>0){invReceive(c.name,drive,amt,null,null,date);if(fish)fishPcsAdj(c.name,qty);}
-      wrote++;tot+=amt;});   // 不建有效期批次（过去的进货，免得之后一堆「过期」提醒；要的话在有效期页「从最近 7 天的进货补建」）
-    b._papaPur11=1;b._papaPur11b=1;
-    try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入进货单（PAPA 11月，业主发来的 Excel）',detail:`写入 ${wrote} 笔，合计 ${tot.toFixed(2)}`+(undone?`；更正第一版放错的 ${undone} 笔`:'')+(skip?`；${skip} 笔这一格原来已有记录，没覆盖`:'')+(created.length?`；新增品项：${created.join('、')}`:''),old:'',new:''});}catch(e){}
+      wrote++;tot+=amt;}catch(e){errs.push(name+' '+date+'：'+(e&&e.message||e));}});
+    if(errs.length&&wrote===0&&b._papaPur11err===errs[0])return false;   // 同一个错误不重复写审计
+    if(!errs.length)b._papaPur11c=1;else b._papaPur11err=errs[0];
+    try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入进货单（PAPA 11月，业主发来的 Excel）',detail:`写入 ${wrote} 笔，合计 ${tot.toFixed(2)}`+(undone?`；撤掉第一版放错的 ${undone} 笔`:'')+(skip?`；${skip} 笔这一格原来已有记录，没覆盖`:'')+(fuzzy.length?`；对到系统已有品项：${fuzzy.join('、')}`:'')+(created.length?`；新增品项：${created.join('、')}`:'')+(errs.length?`；出错 ${errs.length} 笔（下次登录会再试）：${errs.slice(0,3).join('；')}`:''),old:'',new:''});}catch(e){}
     return true;
   }finally{curOutlet=prev;}
 }
@@ -5751,12 +5790,13 @@ function opexPurOn(m){return String(m||'')>=OPEX_PUR_FROM;}
 function opexPurKey(r){
   if(!r)return null;const n=String(r.item||'');
   if(/napkin|nappkin|餐巾纸/i.test(n))return null;   /* mk246：业主定——餐巾纸算食材成本，就算放在「洗洁精纸巾煤气」那家下面也一样 */
-  if(!OPEX_SUPPLIERS.includes(r.supplier)&&!OPEX_ITEM_RE.test(n))return null;
+  if(!isOpexSupplier(r.supplier)&&!OPEX_ITEM_RE.test(n))return null;
   if(/\bgas\b|煤气/i.test(n))return 'gas';
   if(/themarl|thermal|printer roll|卷纸|receipt roll/i.test(n))return 'paper';
   return 'dish';
 }
-function isOpexSupplier(sup){return OPEX_SUPPLIERS.includes(sup);}
+/* mk251：业主可能把供应商改名（例如「(洗洁精纸巾煤气) GAS & Detergent & Tissue」），所以除了完全同名，开头的「(洗洁精纸巾煤气)」标签一样也算 */
+function isOpexSupplier(sup){const t=String(sup||'');return OPEX_SUPPLIERS.includes(t)||/^[（(]洗洁精纸巾煤气[）)]/.test(t.trim())||/^paper roll\b/i.test(t.trim());}
 function opexPurTotals(month){const t={gas:0,dish:0,paper:0};(d().purchases||[]).forEach(r=>{if((r.date||'').slice(0,7)!==month)return;const k=opexPurKey(r);if(k)t[k]+=(+r.price||0);});return t;}
 /* 这一格用哪个数：这个月自己的记录里手填了（>0）＝手填；这个月填了「耗材合计（没分项）」＝已包含在合计里（0）；否则＝自动（进货单） */
 function opexPurState(month,k){const own=(d().opexByMonth||{})[month];if(own&&(+own[k]||0)>0)return 'manual';if(own&&(+own.cons||0)>0)return 'cons';return 'auto';}
@@ -8718,7 +8758,8 @@ function pgLedger(mod){
     const sumAll=rows.reduce((q,r)=>q+r.tM,0),nMon=rows.filter(r=>r.tM>0).length;
     const sumFood=isME?(monthEndValue(tm)||0):sumAll;   // 月末盘点：食材库存（开销品不算）
     const sumM=isME?sumFood:sumAll,sumOp=isME?Math.max(0,sumAll-sumFood):0;
-    const mtabs=`<div class="seg mtabs nox" style="flex-wrap:wrap;margin:0 0 8px;">${lmonths.map(m=>`<button class="${m===tm?'active':''}" onclick="setLedgerMonth('${m}')">${monthLabel(m)}</button>`).join('')}</div>`;
+    const mtabs=`<div class="seg mtabs nox" style="flex-wrap:wrap;margin:0 0 8px;">${lmonths.map(m=>`<button class="${m===tm?'active':''}" onclick="mTap('${m}')" onpointerdown="mLP(event,'${m}','${mod}')" onpointerup="mLPc()" onpointerleave="mLPc()" onpointercancel="mLPc()" oncontextmenu="return false">${monthLabel(m)}</button>`).join('')}${writable?`<button onclick="addGridMonth()">+ ${zh?"月份":"Month"}</button>`:''}</div>`;
+    let cogsM=0,opexM=0;if(mod==='purchase'){arr.forEach(r=>{if((r.date||'').slice(0,7)!==tm)return;const p=+r.price||0;if(opexPurKey(r))opexM+=p;else cogsM+=p;});}
     const q=(supQuery||'').toLowerCase();
     const cards=rows.map(r=>{const v=r.v;
       return `<div class="sup-card ${r.nT?'done':''}" data-name="${oEsc(v.name.toLowerCase())}" onclick="setSupplier('${v.name.replace(/\\/g,"\\\\").replace(/'/g,"\\'")}')" ${q&&!v.name.toLowerCase().includes(q)?'style="display:none"':''}>
@@ -8731,7 +8772,7 @@ function pgLedger(mod){
     return `<div class="fb"><h2 class="h" style="margin:0;">${cfg.icon} ${cfg.title}</h2>${back}</div>
       ${mtabs}
       <div class="grid g3 sup-sum"><div class="kpi"><div class="k">${zh?'今日':'Today'}</div><div class="v sm">${money(sumT)}</div><div class="mini">${nSup}/${rows.length} ${zh?'家已录入':'suppliers'}</div></div>
-        <div class="kpi"><div class="k">${monthLabel(tm)}${isME?(zh?' 食材库存':' stock'):(zh?' 总额':' total')}</div><div class="v sm">${money(sumM)}</div><div class="mini">${nMon}/${rows.length} ${zh?'家有记录':'suppliers'}${sumOp>0.004?(zh?` · 开销品 ${money(sumOp)} 不算`:` · OpEx ${money(sumOp)} excluded`):''}</div></div>
+        <div class="kpi"><div class="k">${monthLabel(tm)}${isME?(zh?' 食材库存':' stock'):(zh?' 总额':' total')}</div><div class="v sm">${money(sumM)}</div><div class="mini">${nMon}/${rows.length} ${zh?'家有记录':'suppliers'}${mod==='purchase'&&(cogsM+opexM)>0.004?(zh?`<br>食材 COGS ${money(cogsM)}<br>开销 OpEx ${money(opexM)}`:`<br>COGS ${money(cogsM)}<br>OpEx ${money(opexM)}`):''}${sumOp>0.004?(zh?` · 开销品 ${money(sumOp)} 不算`:` · OpEx ${money(sumOp)} excluded`):''}</div></div>
         <div class="kpi sup-sum-3"><div class="k">${zh?'供应商':'Suppliers'}</div><div class="v sm">${rows.length}</div><div class="mini">${zh?'点下面一家开始录':'tap one to start'}</div></div></div>
       <input class="sup-search" type="search" placeholder="${zh?'搜索供应商…':'Search suppliers…'}" value="${oEsc(supQuery||'')}" oninput="supFilter(this.value)" autocomplete="off">
       <div class="hint" style="margin-top:8px;">${zh?"点一家 → 选月份 → 直接在表格填数量，今天录过的会排在最前面。":"Tap a supplier → pick a month → type quantities. Suppliers entered today come first."}</div>
@@ -8744,10 +8785,11 @@ function pgLedger(mod){
   const months=[...new Set([...ensureGridMonths(),...dataMonths])].filter(monthOK).sort().reverse();
   const curM=(ledgerMonth!=='all'&&months.includes(ledgerMonth))?ledgerMonth:(months.includes(TODAY.slice(0,7))?TODAY.slice(0,7):months[0]);
   const supHead=`<div class="fb"><h2 class="h" style="margin:0;">${cfg.icon} ${selSupplier}</h2><button class="btn ghost sm" onclick="backSupplier()">← ${LANG==="zh"?"供应商列表":"Suppliers"}</button></div>`;
-  const tabs=`<div class="seg mtabs" style="flex-wrap:wrap;margin-bottom:8px;">${months.map(m=>`<button class="${m===curM?'active':''}" onclick="mTap('${m}')" onpointerdown="mLP(event,'${m}','${mod}')" onpointerup="mLPc()" onpointerleave="mLPc()" onpointercancel="mLPc()" oncontextmenu="return false">${monthLabel(m)}</button>`).join('')}${writable?`<button onclick="addGridMonth()">+ ${LANG==="zh"?"月份":"Month"}</button>`:''}</div>`;
+  /* mk251：供应商里面不再有月份标签（业主：12 月录入时点进去会看到 11 月）——月份只在外面的供应商列表选，这里只显示当前是哪个月 */
+  const tabs=`<div class="mini" style="margin:2px 0 8px;"><span class="pill p-b">${monthLabel(curM)}</span> <span style="opacity:.7;">${LANG==="zh"?"要换月份，请回「供应商列表」选":"To change month, go back to the supplier list"}</span></div>`;
   const hint=`<div class="hint">${LANG==="zh"?"选月份 → 直接在表格里填『数量』(输入即时算金额、即时更新总计)。品项>10个用『行=品项 列=日期』，≤10个用『行=日期 列=品项』。可『+品项』『+日期』或用 × / 🗑️ 删除，随时改。":"Pick a month, type quantities in the grid."} <span class="mini" style="opacity:.6;">build ${BUILD}</span></div>`;
-  if(mod==='monthend'&&curLedgerView()==='day')return `${supHead}${tabs.replace('seg mtabs','seg mtabs nox')}${monthEndViewHTML(selSupplier,curM)}`;
-  if(mod==='purchase'&&curLedgerView()==='day')return `${supHead}${tabs.replace('seg mtabs','seg mtabs nox')}${dayViewHTML(selSupplier,curM)}<div id="gridSummary">${gridSummaryHTML(mod,selSupplier,curM)}</div>`;
+  if(mod==='monthend'&&curLedgerView()==='day')return `${supHead}${tabs}${monthEndViewHTML(selSupplier,curM)}`;
+  if(mod==='purchase'&&curLedgerView()==='day')return `${supHead}${tabs}${dayViewHTML(selSupplier,curM)}<div id="gridSummary">${gridSummaryHTML(mod,selSupplier,curM)}</div>`;
   const _vseg=(mod==='purchase'||mod==='monthend')?`<div class="dv-bar"><div class="seg"><button onclick="setLedgerView('day')">${LANG==="zh"?'按日':'Daily'}</button><button class="active" onclick="setLedgerView('grid')">${LANG==="zh"?'表格':'Grid'}</button></div></div>`:'';
   return `${supHead}${tabs}${_vseg}${hint}${gridTable(mod,selSupplier,curM)}<div id="gridSummary">${gridSummaryHTML(mod,selSupplier,curM)}</div>`;
 }
