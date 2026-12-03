@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk245";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk246";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2400,6 +2400,163 @@ async function attachFin(oid){
 const DEMO_OPEX={rent:4000,commission:2500,salaries:18500,epf:2405,socso:370,levy:640,ot:1200,electricity:2800,water:420,gas:980,marketing:0,maintenance:0,wifi:180,rubbish:150,possaas:220,accounting:400,repair:350};
 function _isDemoOpex(o){if(!o||typeof o!=='object')return false;const ks=Object.keys(o);if(!ks.length)return false;return ks.every(k=>(+o[k]||0)===(DEMO_OPEX[k]||0))&&Object.keys(DEMO_OPEX).every(k=>(+o[k]||0)===DEMO_OPEX[k]);}
 function isTotalRowName(n){return /^\s*daily\s*total\s*amount/i.test(String(n||''));}   // 纸本表尾的「合计」行，不是真品项
+/* mk246：PAPA（b2）2026 年 11 月月末盘点——业主发来的 Excel（11月 PAPA 盘点）由开发这边整理好，一次性写进去（业主说「你帮我导入」）。
+   行：[供应商, 系统品名, 数量, 单价, 金额, 开销品(1=算运营开销不算食材库存), Excel 原名]；数量单位不同的行（花雕酒/椰浆等）已按 Excel 合计换成进货单位。
+   new：系统里没有、要新增的品项 [供应商, 品名, 单位, 单价, Excel 原名]。只在 b2 的 11 月一条月末盘点都没有时才写；无论写没写都记 _papaMe11，以后不会再跑。 */
+const PAPA_ME11={month:"2026-11",
+ new:[["(中央)TCY OKR SB", "Black Bean SOS 炒鱼头酱", "1Kg /Pkt", 11, "Black Bean SOS 炒鱼头酱"], ["(酱油）LAI YUAN SAUCE", "Yellow Cap Soy (黄盖)普通酱油", "Btl", 25, "Yellow Cap Soy (黄盖)普通酱油"], ["(酱油）LAI YUAN SAUCE", "White Vinegar 白醋", "Btl", 9, "White Vineger 白醋"], ["(包装) Packaging", "Rubber Band (1kg) 塑胶圈", "Pkt", 15.5, "E & C Rubber Band(1kg) 塑胶圈"], ["(包装) Packaging", "Toothpick 牙签", "Pkt", 8, "Toothpick 牙签"], ["(包装) Packaging", "Garbage Bag 垃圾袋", "10Pcs / Pkt", 15, "Grabbage Bag 垃圾袋"]],
+ rows:[
+["(菜)SUNNY KHOR FOOD TRADING SB", "Daun Bawang 青葱", 0.2, 4.5, 0.9, 0, "Daun Bawang 青葱"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Romain 油麦胆", 2, 6.5, 13.0, 0, "Romain 油麦胆"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Kang Kung 翁菜", 1.8, 4, 7.2, 0, "Kang Kung 翁菜"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Cili Merah 红辣椒", 2, 10, 20, 0, "Cili Merah 红辣椒"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Halia Tua 老姜", 5, 16, 80, 0, "Halia Tua 老姜"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Tomato 番茄", 0.135, 6, 0.81, 0, "Tomato 番茄"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Timun 黄瓜", 0.135, 3.5, 0.47, 0, "Timun 黄瓜"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Tau Foo Jepun 日本豆腐", 20, 0.7, 14.0, 0, "Tau Foo Jepun 日本豆腐"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Tau Foo Kotak 盒豆腐", 3, 1.1, 3.3, 0, "Tau Foo Kotak 盒豆腐"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Tau Foo Goreng 豆腐卜", 1, 4.1, 4.1, 0, "Tau Foo Goreng 豆腐卜"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Kobis Bulat 包菜", 0.5, 3, 1.5, 0, "Kobis Bulat 包菜"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Kacang Bendi 羊角豆", 1, 4.5, 4.5, 0, "Kacang Bendi 羊角豆"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Peria 苦瓜", 0.35, 8, 2.8, 0, "Peria 苦瓜"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Cili Api Merah 小红辣椒", 2, 11, 22, 0, "Cili Api Merah 小红辣椒"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Telur （B） 鸡蛋", 10, 15.5, 155.0, 0, "Telur （B） 鸡蛋"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Sayur Dragon 青龙菜", 153, 3, 459, 0, "Sayur Dragon 青龙菜"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Timun Tua 老黄瓜", 1, 6, 6, 0, "Timun Tua 老黄瓜"],
+["(菜)SUNNY KHOR FOOD TRADING SB", "Tien Chi 田七", 2, 5.2, 10.4, 0, "Tien Qi 田七"],
+["(鸡)GRAB FRESH TRADING SB", "菜园鸡 (Steamed Herb Chicken)Cone Fed Chicken", 1.2, 22.5, 27.0, 0, "Cond Fed Chicken 菜园鸡"],
+["(鸡)GRAB FRESH TRADING SB", "老鸡 Old Chicken", 10, 9.5, 95.0, 0, "Old Chicken 老鸡"],
+["(鸡)GRAB FRESH TRADING SB", "(南乳炸鸡) Fried Chicken白鸡 Normal Chicken", 5, 10.3, 51.5, 0, "Normal Chicken 白鸡"],
+["(猪)GRAND HARVEST FROZEN SB", "猪手/猪脚 Pork Leg", 5, 15, 75, 0, "Pork Leg 猪脚/猪手"],
+["(猪)GRAND HARVEST FROZEN SB", "后腿肉 （咕佬肉）Pork Whole Leg", 1, 19, 19, 0, "Pork Whole Leg 后腿肉/咕老肉"],
+["(猪)GRAND HARVEST FROZEN SB", "肉碎 Minced Pork", 3, 19, 57, 0, "Minced Pork 肉碎"],
+["(松)LC FROZEN SB", "松鱼头 Big Head Carp", 4.2, 12.1, 50.82, 0, "Big Head Carp 松鱼头"],
+["(松)LC FROZEN SB", "红非洲 Red Tilapia", 5.6, 20.2, 113.12, 0, "Red Tilapia 红非洲"],
+["(松)LC FROZEN SB", "白须公 Baung （Catfish）", 11.2, 29, 324.8, 0, "Catfish 白须公"],
+["(马友啦啦苏东)", "苏东 4/6 Sotong（No Skin）@ 27 / Pkt", 9, 27, 243, 0, "Sotong 4/6 苏东"],
+["(松)LC FROZEN SB", "老虎虾 Tiger Prawn", 4, 43, 172, 0, "Tiger Prawn 老虎虾"],
+["(中央)TCY OKR SB", "保鲜膜 Cling Wrap", 1, 39.8, 39.8, 0, "保鲜膜 Cling Wrap"],
+["(中央)TCY OKR SB", "Cooking Rice Wine 兴兴发花雕酒", 3.3333, 59.2, 197.33, 0, "Cooking  Rice Wine 兴兴发花雕酒"],
+["(中央)TCY OKR SB", "Beancurd Preserved 大石腐乳(南乳）", 7, 3.5, 24.5, 0, "Beancurd Preserved 大石腐乳"],
+["(中央)TCY OKR SB", "Santan (Kara)椰浆", 1.1669, 16.166667, 18.86, 0, "Santan (Kara)椰浆"],
+["(中央)TCY OKR SB", "Desaus Chili Sauce 辣椒酱", 7, 6, 42, 0, "Desaus Chili Sauce 辣椒酱"],
+["(中央)TCY OKR SB", "Maggie Tomato Sauce 美极番茄酱", 2, 6, 12, 0, "MAGGIE Tomato Sause 美极番茄酱"],
+["(中央)TCY OKR SB", "Thai Chili Sos 妈巴侬牌泰国点鸡酱", 0.33, 49, 16.17, 0, "Thai Chili Sos 妈巴侬牌泰国点鸡酱"],
+["(中央)TCY OKR SB", "Ajinamoto Monosodium 味精", 12, 14, 168, 0, "Ajinamoto Monosodium 味精"],
+["(中央)TCY OKR SB", "Salt （Green） 双燕幼盐", 10, 0.708333, 7.08, 0, "Salt （Green） 双燕幼盐"],
+["(中央)TCY OKR SB", "Tapioca Starch (ABC) 木薯淀粉", 1.2188, 38.4, 46.8, 0, "Tapioca Starch (ABC) 木薯淀粉"],
+["(中央)TCY OKR SB", "Belacan (Ket Hoe) 吉和峇拉煎", 2, 6.4, 12.8, 0, "Belacan （Ket Hoe) 吉和峇拉煎"],
+["(中央)TCY OKR SB", "White Pepper Powder 鹰牌白胡椒粉", 0.0333, 12.6, 0.42, 0, "White Pepper Powder 鹰牌白胡椒粉"],
+["(中央)TCY OKR SB", "Tepung Merah (Babi Masin) 海阳牌加料五香粉", 3.3314, 17.5, 58.3, 0, "Tepung Merah (Babi Masin) 海阳牌加料五香粉"],
+["(中央)TCY OKR SB", "Tepung Curry (Sotong Goreng) 时钟牌英国咖喱粉", 8, 7.1, 56.8, 0, "Tepung Curry Sotong Goreng 时钟牌英国咖喱粉"],
+["(中央)TCY OKR SB", "Dong Gui (Soup) 当归片(A) (青袋子)", 1, 160, 160, 0, "Dong Gui (Soup) 当归片(A) (青袋子)"],
+["(中央)TCY OKR SB", "Red Dates 红枣", 1, 13, 13, 0, "Red Dates 红枣"],
+["(中央)TCY OKR SB", "Wolfberry(s) 枸杞（包）", 1, 19.8, 19.8, 0, "Wolfberry(s) 枸杞（包）"],
+["(中央)TCY OKR SB", "Common Yam Slice 淮山（1）", 1, 20, 20, 0, "Common Yam Slice 淮山（1）"],
+["(中央)TCY OKR SB", "Polygonatum Odoratum 玉竹", 1, 55, 55, 0, "Polygonatum Odoratum 玉竹"],
+["(中央)TCY OKR SB", "Udang Kering 虾米仔", 0.1, 157, 15.7, 0, "Udang Kering 虾米仔"],
+["(中央)TCY OKR SB", "Mergui Dried Fish 丹佬咸鱼（盒）", 4, 28.9, 115.6, 0, "Mergui Dried Fish 丹佬咸鱼（盒）"],
+["(中央)TCY OKR SB", "Ikan Masin Minyak 油浸马鲛咸鱼", 1, 16.833333, 16.83, 0, "Ikan Masin Minyak 油浸马鲛咸鱼"],
+["(中央)TCY OKR SB", "Salted Egg 咸蛋", 2, 54, 108, 0, "Salted Egg 咸蛋"],
+["(中央)TCY OKR SB", "Jasmine Siam Special 5 Rice (Green) 白米", 10, 39, 390, 0, "Jasmine Siam Special 5 Rice (Green) 白米"],
+["(中央)TCY OKR SB", "FIsh Mince 鱼胶", 2, 18, 36, 0, "FIsh Mince 鱼胶"],
+["(中央)TCY OKR SB", "Minced Pork冬菜猪肉", 3, 48, 144, 0, "Minced Pork冬菜猪肉"],
+["(中央)TCY OKR SB", "Curry Pork Ribs 咖喱排骨", 2, 32, 64, 0, "Curry Pork Ribs 咖喱排骨"],
+["(中央)TCY OKR SB", "Black Bean Pork Ribs 豉汁排骨", 1, 70, 70, 0, "Black Bean Pork Ribs 豉汁排骨"],
+["(中央)TCY OKR SB", "Duck Marinade 腌鸭粉", 10, 16, 160, 0, "Duck Marinade 腌鸭粉"],
+["(中央)TCY OKR SB", "Duck Sauce 酸梅鸭酱", 1, 35.8, 35.8, 0, "Duck Sauce 酸梅鸭酱"],
+["(中央)TCY OKR SB", "Belacan Sauce 马来栈酱", 4, 25, 100, 0, "Belacan Sauce 马来栈酱"],
+["(中央)TCY OKR SB", "Nyonya Sauce 娘惹酱", 3, 23, 69, 0, "Nyonya Sauce 娘惹酱"],
+["(中央)TCY OKR SB", "Kam Heong Sauce 金香酱", 2, 26.9, 53.8, 0, "Kam Heong Sauce 金香酱"],
+["(中央)TCY OKR SB", "Sweet & Sour Sauce 咕佬肉酱", 10, 6.5, 65.0, 0, "Sweet & Sour Sauce 咕佬肉酱"],
+["(中央)TCY OKR SB", "Spicy Bean Sauce 辣酱蒸酱", 2, 18, 36, 0, "Spicy Bean Sauce 辣酱蒸酱"],
+["(中央)TCY OKR SB", "Black Bean SOS 炒鱼头酱", 3, 11, 33, 0, "Black Bean SOS 炒鱼头酱"],
+["(中央)TCY OKR SB", "Sayur Masin Hancur 菜脯（咸）", 0.3329, 7, 2.33, 0, "Sayur Masin Hancur 菜脯（咸）"],
+["(中央)TCY OKR SB", "Sayur Manis Hancur 菜脯（甜）", 0.3329, 7, 2.33, 0, "Sayur Manis Hancur 菜脯（甜）"],
+["(中央)TCY OKR SB", "麦芽糖 Maltose", 6, 5, 30, 0, "麦芽糖 Maltose"],
+["(中央)TCY OKR SB", "Dry Chili 辣椒干", 1, 16, 16, 0, "Dry Chili 辣椒干"],
+["(中央)TCY OKR SB", "Onion 大葱", 2, 24.5, 49.0, 0, "Onion 大葱"],
+["(中央)TCY OKR SB", "Garlic 蒜米", 2, 56, 112, 0, "Garlic 蒜米"],
+["(中央)TCY OKR SB", "Winfuel Thermogel 胶状燃料", 33, 6.8, 224.4, 0, "Winfuel Thermogel 胶状燃料"],
+["(中央)TCY OKR SB", "Coarse Grain Sugar 粗白砂糖", 8, 2.85, 22.8, 0, "Coarse Grain Sugar 粗白砂糖"],
+["(酱油）LAI YUAN SAUCE", "Yellow Cap Soy (黄盖)普通酱油", 6, 25, 150, 0, "Yellow Cap Soy (黄盖)普通酱油"],
+["(酱油）LAI YUAN SAUCE", "青盖酱油（普通酱油）Green Soy(6Kg)", 5, 12, 60, 0, "Green Cap Soy (青盖)普通酱油"],
+["(酱油）LAI YUAN SAUCE", "蚝油 Oyster Sauce （5.8Kg)", 5, 23, 115, 0, "Oyster Sauce 蚝油"],
+["(酱油）LAI YUAN SAUCE", "White Vinegar 白醋", 1, 9, 9, 0, "White Vineger 白醋"],
+["(酱油）LAI YUAN SAUCE", "黑酱油 Black Sauce A1", 4, 30, 120, 0, "Black Soy Sauce 黑酱油"],
+["(食油鸭沙白)", "食油 Cooking Oil @ 17Kg /Btl", 3, 95, 285, 0, "Cooking Oil 食油"],
+["(杯装凉水)SAN XIN", "竹蔗马蹄 Sugarcane", 25, 2.4, 60.0, 0, "Sugarcane 竹蔗马蹄"],
+["(杯装凉水)SAN XIN", "爱玉冰 Aiyu", 14, 2.6, 36.4, 0, "Aiyu 爱玉冰"],
+["(凉水汽水冰块)", "100 Plus", 12, 1.5, 18.0, 0, "100 Plus"],
+["(凉水汽水冰块)", "Coca Cola", 10, 1.7, 17.0, 0, "Coke"],
+["(茶）Tea", "香片 Jasmine Tea", 100, 0.45, 45.0, 0, "Jasmine 香片"],
+["(茶）Tea", "普洱 Pu ’Er", 1, 45, 45, 0, "Pu ‘Er 普洱"],
+["(茶）Tea", "铁观音 Tie Guan Yin", 200, 0.45, 90.0, 0, "Tie Guan Yin 铁观音"],
+["(茶）Tea", "茶王 Tea King", 9, 0.66, 5.94, 0, "Tea King 茶王"],
+["(包装) Packaging", "GAS", 8, 24.5, 196.0, 1, "Tong Gas 煤气"],
+["Paper Roll", "Themarl Roll 收据卷纸", 108, 1.7, 183.6, 1, "Themarl Roll 收据卷纸"],
+["(包装) Packaging", "NLT - 12 x 13 GG EPI Degradable Singlet Bag (180pkt)", 25, 1.4, 35.0, 0, "NLT - 12 x 13 GG EPI Degradable Singlet Bag (180pkt)"],
+["(包装) Packaging", "NLT - 15 x 16 GG EPI Degradable Singlet Bag (120pkt)", 60, 2.6, 156.0, 0, "NLT - 15 x 16 GG EPI Degradable Singlet Bag (120pkt)"],
+["(包装) Packaging", "E & C - 40GG - 17 x 20A Singlet Bag (100pkt)", 10, 3.7, 37.0, 0, "E & C - 40GG - 17 x 20A Singlet Bag (100pkt)"],
+["(包装) Packaging", "18 x 22 (Y) Plastic (40pkt)", 15, 4.6, 69.0, 0, "18 x 22 (Y）Plastic (40pkt)"],
+["(包装) Packaging", "KL - HD 6 x 9 1Kg (30pkt) 凉水打包袋（中）", 4, 8.8, 35.2, 0, "KL - HD 6 x 9 1Kg (30pkt) 凉水打包袋（中）"],
+["(包装) Packaging", "HM 3 x 5 300g KM 酱料打包袋 （小）", 5, 4, 20, 0, "HM 3 x 5 300g  KM 酱料打包袋 （小）"],
+["(包装) Packaging", "HD 8 x 12 Plastic Bag 打包袋（大）", 20, 9.2, 184.0, 0, "HD 8 x 12 Plastic Bag 打包袋（大）"],
+["(包装) Packaging", "18 x 18 700g 塑料纸 (Plastic Sheet)", 5, 6.7, 33.5, 0, "18 x 18 700g KM （Plastic Sheet） 打包用塑料纸"],
+["(包装) Packaging", "Lunch Box 饭盒（小）", 3, 19.6, 58.8, 0, "NLT - PP Lunch Box (100pcs)（Small） 饭打包盒(小）"],
+["(包装) Packaging", "FT-FC 1000ML Container 饭盒（大）", 2, 17.6, 35.2, 0, "FT-FC 1000ML Rectangular Container 饭打包盒(大）"],
+["(包装) Packaging", "Chinese Spoon (Take Away ) 打包用汤匙", 20, 1.4, 28.0, 0, "Chinese Spoon (Take Away ) 打包用汤匙"],
+["(包装) Packaging", "E & C - 70 x 70' Table Cloth (Red) 一次性桌布", 10, 6.8, 68.0, 0, "E & C - 70 x 70' Table Cloth (Red) 一次性桌布"],
+["(包装) Packaging", "Straw 吸管", 1, 4.5, 4.5, 0, "Straw 吸管"],
+["(包装) Packaging", "FT - FC 1000ML Rectanglular Container (50PCS) 一块钱打包盒", 2, 17.6, 35.2, 0, "FT - FC 1000ML Rectanglular Container (50PCS) 一块钱打包盒"],
+["(包装) Packaging", "NLT -FCC 3000 Round Container & Lid (90pcs) 三块钱打包盒", 1, 47.5, 47.5, 0, "NLT -FCC 3000 Round Container & Lid (90pcs) 三块钱打包盒"],
+["(包装) Packaging", "Rubber Band (1kg) 塑胶圈", 0.5, 15.5, 7.75, 0, "E & C Rubber Band(1kg) 塑胶圈"],
+["(包装) Packaging", "Toothpick 牙签", 3, 8, 24, 0, "Toothpick 牙签"],
+["(包装) Packaging", "O.Kuat Thin String 打包塑料绳", 5, 13.8, 69.0, 0, "O.Kuat Thin String 打包饮料用绳子"],
+["(包装) Packaging", "Garbage Bag 垃圾袋", 25, 15, 375, 0, "Grabbage Bag 垃圾袋"],
+["(包装) Packaging", "15 x 17 Plastic Bag", 25, 3, 75, 0, "15 x 17 Plastic Bag"],
+["(包装) Packaging", "22 x 26 Plastic Bag", 15, 3, 45, 0, "22 x 26 Plastic Bag"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "洗碗水 Dishwash", 8, 23, 184, 1, "Dishwash 洗碗水"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "洗手液 Handwash", 1, 32, 32, 1, "Handwash 洗手液"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "抹地水 Floor Cleaner", 1, 29, 29, 1, "Floor Cleaner 抹地水"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G", "抹桌水 Table Cleaner", 1, 35, 35, 1, "Table Cleaner 抹桌水"],
+["Paperall Marketing", "Napkin 餐巾纸", 320, 1, 320, 0, "Nappkin Tissue 餐巾纸"],
+["Paperall Marketing", "Jumbo Roll 厕纸", 33, 4.5, 148.5, 1, "Jumbo Roll 厕纸"]]};
+function papaMeOnce(oid){
+  if(oid!=='b2'||!curUser||!['owner','hrmgr','area'].includes(curUser.role))return false;
+  const b=DB[oid];if(!b||b._papaMe11===1)return false;
+  const M=PAPA_ME11.month,date=gridDates('monthend','',M)[0];
+  b.monthEnd=b.monthEnd||[];b._papaMe11=1;
+  if(b.monthEnd.some(r=>(r.date||'').slice(0,7)===M)){try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入月末盘点（PAPA 11月）',detail:'11月已经有盘点记录，没有自动导入',old:'',new:''});}catch(e){}return true;}
+  b.gridCat=b.gridCat||{};b.items=b.items||[];b.vendors=b.vendors||[];b.meiAlias=b.meiAlias||{};
+  let imax=Math.max(0,...b.items.map(i=>+i.id||0)),vmax=Math.max(0,...b.vendors.map(v=>+v.id||0)),k=0;const added=[];
+  const catn=s=>{const m=/^[（(]([^）)]+)[）)]/.exec(s);return m?m[1]:'杂货';};
+  const cat=sup=>{if(!b.vendors.some(v=>v.name===sup))b.vendors.push({id:++vmax,name:sup,terms:30});
+    if(!b.gridCat[sup]){const md0=(typeof SUPPLIER_META!=='undefined'&&SUPPLIER_META[sup])||{};b.gridCat[sup]=((typeof SUPPLIER_CATALOG!=='undefined'&&SUPPLIER_CATALOG[sup])||[]).map((n,i)=>({cid:'cme11'+String(++k).padStart(3,'0'),name:n,code:(md0[n]&&md0[n].code)||'',uom:(md0[n]&&md0[n].uom)||'',spec:'',price:0}));}
+    return b.gridCat[sup];};
+  const find=(sup,name)=>cat(sup).find(x=>x.name===name)||cat(sup).find(x=>meiKey(x.name)===meiKey(name));
+  const make=(sup,name,uom,price)=>{let c=find(sup,name);if(c)return c;   // 编号固定（不随机），两部手机同时跑出来的东西一模一样
+    c={cid:'cme11'+String(++k).padStart(3,'0'),name,code:'',uom:uom||'',spec:'',price:+price||0};cat(sup).push(c);added.push(name);
+    if(!b.items.some(i=>i.name===name))b.items.push({id:++imax,name,unit:uom||'unit',buyUnit:uom||'unit',conv:1,qty:0,cost:+price||0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:''});
+    return c;};
+  PAPA_ME11.new.forEach(([sup,name,uom,price,al])=>{make(sup,name,uom,price);b.meiAlias[meiKey(al)]={sup,name};});
+  let food=0,op=0;
+  PAPA_ME11.rows.forEach(([sup,name,qty,unit,amt,opx,al])=>{
+    const c=make(sup,name,'',unit);
+    let rec=b.monthEnd.find(r=>r.supplier===sup&&r.cid===c.cid&&r.date===date);
+    if(rec){rec.qty=+(rec.qty||0)+qty;rec.price=+((+rec.price||0)+amt).toFixed(2);}   // Excel 里同一样东西分两行（不会发生，保险）
+    else{rec={supplier:sup,date,cid:c.cid,item:c.name,code:c.code||'',qty,weight:0,unitPrice:unit,price:amt,note:'',uom:c.uom||'',invoice:''};if(opx)rec.opex=1;b.monthEnd.push(rec);}
+    if(opx)op+=amt;else food+=amt;
+    b.meiAlias[meiKey(al)]={sup,name:c.name};});
+  try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入月末盘点（PAPA 11月，业主发来的 Excel）',detail:`${PAPA_ME11.rows.length} 项：食材库存 ${food.toFixed(2)}，开销品 ${op.toFixed(2)}（算运营开销）`+(added.length?`；新增品项：${added.join('、')}`:''),old:'',new:''});}catch(e){}
+  return true;
+}
+function meDedupe(b){   // 保险：两部手机同时写入同一批月末盘点，合并后会出现一模一样的两条——同一格（供应商+品项+日期）内容完全一样的只留一条
+  if(!b)return false;let ch=false;
+  if(Array.isArray(b.monthEnd)){const seen=new Set();const out=b.monthEnd.filter(r=>{const k=r.supplier+'\u0001'+r.cid+'\u0001'+r.date+'\u0001'+_canon(r);if(seen.has(k))return false;seen.add(k);return true;});if(out.length!==b.monthEnd.length){b.monthEnd=out;ch=true;}}
+  if(b.gridCat)Object.keys(b.gridCat).forEach(sup=>{const a=b.gridCat[sup];if(!Array.isArray(a))return;const seen=new Set();const out=a.filter(c=>{const k=c.cid+'\u0001'+_canon(c);if(seen.has(k))return false;seen.add(k);return true;});if(out.length!==a.length){b.gridCat[sup]=out;ch=true;}});
+  return ch;
+}
 function purgeTotalItems(b){   // 清掉种子带进来的「Daily Total Amount」假品项：库存是 0、没有任何进货/报废/调拨/退货记录才清，有记录的不动
   if(!b)return false;let ch=false;
   const recs=[...(b.purchases||[]),...(b.wasteLog||[]),...(b.grn||[]),...(b.moves||[]),...(b.transfers||[]),...(b.monthEnd||[])];
@@ -2733,7 +2890,7 @@ async function loadDB(){
   const [res,ckCh,xrOk,piiRes]=await Promise.all([Promise.all(mine.map(o=>attachPayroll(o.id).catch(()=>false))),loadCkOrder().catch(()=>false),loadXreqs().catch(()=>false),Promise.all(mine.map(o=>attachPii(o.id).catch(()=>false).then(async r=>{const r2=await attachFin(o.id).catch(()=>false);return r||r2;})))]);
   await pOrders;
   mine.forEach((o,i)=>{if(res[i]||piiRes[i])dirty.add(o.id);});
-  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id),m5=papaFixOnce(o.id),m6=papaUndoOnce(o.id),m7=papaLalaOnce(o.id);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}}catch(e){}});
+  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id),m5=papaFixOnce(o.id),m6=papaUndoOnce(o.id),m7=papaLalaOnce(o.id);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}if(papaMeOnce(o.id))dirty.add(o.id);if(meDedupe(DB[o.id]))dirty.add(o.id);}catch(e){}});
   if(ckCh)dirty.add('ck');
   if(xrOk){mine.forEach(o=>{if(applyApprovedFor(o.id))dirty.add(o.id);});}
   for(const id of dirty){try{await save(id);}catch(e){}}
@@ -2781,7 +2938,7 @@ async function reloadOutlet(oid,force){
   const q=_cloudWrites['erpv2:'+oid];if(q&&(q.running||q.pending!=null))return false;   // 有没存完的改动：别拿旧的盖掉它
   if(!force&&_reloadAt[oid]&&Date.now()-_reloadAt[oid]<20000)return false;
   try{const r=await Store.get('erpv2:'+oid);if(r){const sg=_sigOf(r.value);const same=_rawSig[oid]===sg;
-    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid),m5=papaFixOnce(oid),m6=papaUndoOnce(oid),m7=papaLalaOnce(oid);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[oid].dishCosts);ch=true;}}if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
+    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid),m5=papaFixOnce(oid),m6=papaUndoOnce(oid),m7=papaLalaOnce(oid);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[oid].dishCosts);ch=true;}}if(papaMeOnce(oid))ch=true;if(meDedupe(DB[oid]))ch=true;if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
     _rawSig[oid]=sg;_reloadAt[oid]=Date.now();return !same;}}catch(e){}
   return false;
 }
@@ -3247,7 +3404,7 @@ function monthEndRecs(m){ // 该月每家供应商「最后一次」月末盘点
   const last={};recs.forEach(r=>{if(!last[r.supplier]||r.date>last[r.supplier])last[r.supplier]=r.date;});
   return recs.filter(r=>r.date===last[r.supplier]);
 }
-function monthEndValue(m,forM){const ex=opexPurOn(forM||m);const r=monthEndRecs(m);return r?r.reduce((q,x)=>q+((ex&&opexPurKey(x))?0:(+x.price||0)),0):null;}   /* mk224：开销品不算库存值 */
+function monthEndValue(m,forM){const ex=opexPurOn(forM||m);const r=monthEndRecs(m);return r?r.reduce((q,x)=>q+((x.opex||(ex&&opexPurKey(x)))?0:(+x.price||0)),0):null;}   /* mk246：带 opex 标记的（导入时认出的开销品）任何月份都不算食材库存 */   /* mk224：开销品不算库存值 */
 function purchasesOf(m){let sum=0;(d().moves||[]).forEach(r=>{if(r.type==='in'&&String(r.date||'').slice(0,7)===m)sum+=(+r.amt||0);});(d().purchases||[]).forEach(r=>{if(String(r.date||'').slice(0,7)===m&&!(opexPurOn(m)&&opexPurKey(r)))sum+=(+r.price||0);});return sum;}
 function varianceFor(m){
   const sales=monthSales(m),pnl=monthlyPnL(m),cfg=costCfg(m);   // 和利润大盘同一套规则：这个月手填的优先，没手填才读月末盘点
@@ -4515,7 +4672,7 @@ function meiBuild(){
     if(!meiMatch(z.name,pool))v.zeroNew.push({name:z.name,uom:z.uom,price:z.price,bi});});});
   if(v.addZero==null)v.addZero=true;
   v.blocks.forEach((b,bi)=>b.lines.forEach((l,li)=>{const m=meiMatch(l.name,pool);
-    v.lines.push(Object.assign({},l,{bi,sup:m?m.p.sup:'',cid:m?m.p.cid:'',sname:m?m.p.name:'',how:m?m.how:'',on:!!(m&&m.on)&&!b.opex,edit:false}));}));
+    v.lines.push(Object.assign({},l,{bi,sup:m?m.p.sup:'',cid:m?m.p.cid:'',sname:m?m.p.name:'',how:m?m.how:'',on:!!(m&&m.on)&&!b.skip,edit:false}));}));
 }
 async function meiImport(){
   const zh=LANG==="zh";
@@ -4546,7 +4703,7 @@ function meiReview(){
   const zh=LANG==="zh",v=_mei;const on=ym=>ym;
   const groups=v.blocks.map((b,bi)=>{const ls=v.lines.map((l,i)=>[l,i]).filter(([l])=>l.bi===bi);const sub=ls.reduce((s,[l])=>s+l.calc,0);if(!ls.length)return '';
     return `<div style="grid-column:1/-1;margin:10px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><b>${oEsc(b.sheet)}${b.hint?' · '+oEsc(b.hint):''}</b><span class="mini">${money(sub)}</span>
-      <label class="mini" style="margin-left:auto;display:flex;gap:4px;align-items:center;"><input type="checkbox" ${b.opex?'':'checked'} onchange="meiBlock(${bi},this.checked)">${zh?'计入库存':'count as stock'}</label>${b.opex?`<span class="pill p-a">${zh?'像开销（煤气/洗洁精/卷纸），默认不导入':'looks like OpEx'}</span>`:''}</div>`+ls.map(([l,i])=>meiRowHTML(i)).join('');}).join('');
+      <label class="mini" style="margin-left:auto;display:flex;gap:4px;align-items:center;"><input type="checkbox" ${b.skip?'':'checked'} onchange="meiBlock(${bi},this.checked)">${zh?'计入库存':'count as stock'}</label>${b.opex?`<span class="pill p-a">${zh?'开销品（煤气/洗洁精/卷纸）：进库存，但算运营开销，不算食材成本':'OpEx items: in stock, not food cost'}</span>`:''}</div>`+ls.map(([l,i])=>meiRowHTML(i)).join('');}).join('');
   const bar=`<option value="sys" ${v.pmode==='sys'?'selected':''}>${zh?'用系统规则（当月进货单价的中位数；没有进货价才用 Excel 的价）':'System rule (median purchase price)'}</option><option value="file" ${v.pmode==='file'?'selected':''}>${zh?'全部用 Excel 里的单价（以后改数量会按系统规则重算）':'Use Excel unit price'}</option>`;
   openForm(`<h3>${zh?'导入月末盘点':'Import month-end count'} <span class="x" onclick="closeM()">×</span></h3>
     <div class="hint">${oEsc(v.file)} · ${zh?`写进「${oEsc(outletObj().name)}」的月末盘点。只写盘点记录，不会改库存数量，也不会动进货。`:''}</div>
@@ -4648,7 +4805,7 @@ function meiRow(i){const row=document.getElementById('mei-'+i);if(row)row.outerH
 function meiSet(i,f,val){const l=_mei.lines[i];l[f]=val;if(f==='on'&&val&&!l.cid){l.on=false;meiRow(i);meiTotals();return alert(LANG==="zh"?'先选好系统里的品项，再勾选':'Pick an item first');}
   meiRow(i);meiTotals();}
 function meiPick(i,val){const l=_mei.lines[i];if(!val){l.cid='';l.sup='';l.sname='';l.how='';l.on=false;}else{const [s,c]=val.split('\u0001');const p=_mei.pool.find(x=>x.sup===s&&x.cid===c);if(p){l.sup=p.sup;l.cid=p.cid;l.sname=p.name;l.how='manual';l.on=true;}}meiRow(i);meiTotals();}
-function meiBlock(bi,on){_mei.lines.forEach((l,i)=>{if(l.bi===bi){l.on=!!(on&&l.cid&&['exact','cn','alias','manual'].includes(l.how));}});   /* 猜的/几个像的不会被「计入库存」一键勾上 */ _mei.blocks[bi].opex=!on;meiReview();}
+function meiBlock(bi,on){_mei.lines.forEach((l,i)=>{if(l.bi===bi){l.on=!!(on&&l.cid&&['exact','cn','alias','manual'].includes(l.how));}});   /* 猜的/几个像的不会被「计入库存」一键勾上 */ _mei.blocks[bi].skip=!on;meiReview();}   /* mk246：开销块也默认进库存（只是打上 opex 标记，不算食材库存值）；「计入库存」只管导不导入 */
 function meiPrice(l){if(_mei.pmode==='sys'&&l.sup&&l.cid){const u=gridUnitPrice('monthend',l.sup,l.cid,_mei.month);if(u>0)return u;}return l.price>0?l.price:0;}
 function meiTotals(){const v=_mei;const on=v.lines.filter(l=>l.on&&l.cid);
   const amt=on.reduce((s,l)=>s+l.qty*meiPrice(l),0);const fileAmt=on.reduce((s,l)=>s+(l.total!=null?l.total:l.calc),0);
@@ -4656,7 +4813,7 @@ function meiTotals(){const v=_mei;const on=v.lines.filter(l=>l.on&&l.cid);
   if(n)n.textContent=on.length;if(a)a.textContent=(LANG==="zh"?'盘点金额 ':'Value ')+money(amt);
   if(t){const bad=on.filter(l=>l.chk).length,np=on.filter(l=>meiPrice(l)<=0).length;
     const off=v.lines.filter(l=>!(l.on&&l.cid)),offAmt=off.reduce((s,l)=>s+l.calc,0),offOp=off.filter(l=>v.blocks[l.bi].opex).reduce((s,l)=>s+l.calc,0);
-    t.innerHTML=(off.length?`<b style="color:#b45309;">${LANG==="zh"?`还有 ${off.length} 行没勾（共 ${money(offAmt)}${offOp?`，其中开销 ${money(offOp)} 本来就不算库存`:''}）`:`${off.length} rows not selected`}</b><br>`:'')+(Math.abs(amt-fileAmt)>0.05?`${LANG==="zh"?'Excel 里这些格子的「Total」加起来是':'File totals add up to'} <b>${money(fileAmt)}</b>${LANG==="zh"?`，和上面按「数量×单价」算的不一样${bad?`（${bad} 行文件自己的合计写错了，红色标出）`:''}。系统用数量×单价。`:''}<br>`:'')+(np?`<span style="color:#b42318;">${np} ${LANG==="zh"?'项没有单价，金额会是 0':'without price'}</span>`:'');}}
+    t.innerHTML=(off.length?`<b style="color:#b45309;">${LANG==="zh"?`还有 ${off.length} 行没勾（共 ${money(offAmt)}${offOp?`，其中开销品 ${money(offOp)}`:''}）`:`${off.length} rows not selected`}</b><br>`:'')+(Math.abs(amt-fileAmt)>0.05?`${LANG==="zh"?'Excel 里这些格子的「Total」加起来是':'File totals add up to'} <b>${money(fileAmt)}</b>${LANG==="zh"?`，和上面按「数量×单价」算的不一样${bad?`（${bad} 行文件自己的合计写错了，红色标出）`:''}。系统用数量×单价。`:''}<br>`:'')+(np?`<span style="color:#b42318;">${np} ${LANG==="zh"?'项没有单价，金额会是 0':'without price'}</span>`:'');}}
 async function meiApply(){
   const zh=LANG==="zh",v=_mei;
   if(isAgg()||!subCanW('monthend'))return alert(zh?'这个岗位/视图不能写入':'Not allowed');
@@ -4670,8 +4827,9 @@ async function meiApply(){
   const arr=d().monthEnd=d().monthEnd||[];let overwrite=0;
   on.forEach(l=>{const date=gridDates('monthend',l.sup,v.month)[0];if(arr.some(r=>r.supplier===l.sup&&r.cid===l.cid&&r.date===date&&+r.qty>0))overwrite++;});
   const total=on.reduce((s,l)=>s+l.qty*meiPrice(l),0);
+  const opAmt=on.filter(l=>v.blocks[l.bi].opex||opexPurKey({supplier:l.sup,item:l.sname||l.name})).reduce((s,l)=>s+l.qty*meiPrice(l),0);   /* mk246 */
   const off=v.lines.filter(l=>!l.on),offAmt=off.reduce((s,l)=>s+l.calc,0),offOp=off.filter(l=>v.blocks[l.bi].opex).reduce((s,l)=>s+l.calc,0),offLeft=off.filter(l=>!v.blocks[l.bi].opex);
-  if(!confirm(zh?`写入 ${on.length} 项到 ${outletObj().name} ${monthLabel2(v.month)} 的月末盘点，合计 ${money(total)}。${overwrite?`\n其中 ${overwrite} 项原来已经有盘点数量，会被这次的数字盖掉（没在 Excel 里的品项不会动）。`:''}${noPrice.length?`\n${noPrice.length} 项没有单价，金额是 0。`:''}\n另有 ${off.length} 行没导入（共 ${money(offAmt)}${offOp?`，其中开销 ${money(offOp)} 不算库存`:''}）${offLeft.length?`——没导入的有 ${offLeft.length} 行不是开销，库存会比实际少，确定吗？`:'。'}\n继续？`:'Import?'))return;
+  if(!confirm(zh?`写入 ${on.length} 项到 ${outletObj().name} ${monthLabel2(v.month)} 的月末盘点，合计 ${money(total)}${opAmt>0.004?`（其中开销品 ${money(opAmt)} 算运营开销，食材库存 ${money(total-opAmt)}）`:''}。${overwrite?`\n其中 ${overwrite} 项原来已经有盘点数量，会被这次的数字盖掉（没在 Excel 里的品项不会动）。`:''}${noPrice.length?`\n${noPrice.length} 项没有单价，金额是 0。`:''}\n另有 ${off.length} 行没导入（共 ${money(offAmt)}${offOp?`，其中开销品 ${money(offOp)}`:''}）${offLeft.length?`——没导入的有 ${offLeft.length} 行不是开销，库存会比实际少，确定吗？`:'。'}\n继续？`:'Import?'))return;
   d().meiAlias=d().meiAlias||{};
   on.forEach(l=>{
     const date=gridDates('monthend',l.sup,v.month)[0],cat=gridCatRow(l.sup,l.cid),unit=meiPrice(l);
@@ -4679,6 +4837,7 @@ async function meiApply(){
     if(!rec){rec={supplier:l.sup,date,cid:l.cid,item:cat?cat.name:l.sname,code:cat?cat.code:'',qty:0,weight:0,unitPrice:0,price:0,note:''};arr.push(rec);}
     rec.cid=l.cid;rec.item=cat?cat.name:l.sname;rec.unitPrice=unit;rec.qty=l.qty;rec.price=+(l.qty*unit).toFixed(2);delete rec.cu;delete rec.cq;delete rec.cn;
     if(cat){rec.code=cat.code;rec.uom=cat.uom||'';}rec.invoice=gridInv('monthend',l.sup,date);
+    if(v.blocks[l.bi].opex||opexPurKey(rec))rec.opex=1;else delete rec.opex;   /* mk246：开销品（煤气/洗碗水/清洁/卷纸/厕纸）进库存但算运营开销 */
     d().meiAlias[meiKey(l.name)]={sup:l.sup,name:cat?cat.name:l.sname};});
   auditLog("导入月末盘点",`${outletObj().name} ${monthLabel2(v.month)} ${on.length}项 合计${money(total)}（${v.file}）`,"","");
   await save();closeM();
