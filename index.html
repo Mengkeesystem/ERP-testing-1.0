@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk258";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk259";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -9195,8 +9195,8 @@ function monthLabel(ymk){if(ymk==='all')return LANG==="zh"?"全部月份":"All m
 const PROC_SUB={ordersheet:'proc',purchase:'proc',grn:'proc',transfer:'transfer',waste2:'waste',offer:'ent',staffmeal:'ent',monthend:'stock',opexlog:'opex',pricechg:'proc'};
 function subCan(p){return PROC_SUB[p]?can(PROC_SUB[p]):can(p);}   // 子页读权限
 function subCanW(p){return PROC_SUB[p]?canW(PROC_SUB[p]):canW(p);}// 子页写权限（汇总视图只读）
-function setSupplier(n){selSupplier=n;ledgerMonth='all';render();window.scrollTo(0,0);}
-function backSupplier(){selSupplier=null;ledgerMonth='all';render();window.scrollTo(0,0);}
+function setSupplier(n){selSupplier=n;render();window.scrollTo(0,0);}
+function backSupplier(){selSupplier=null;render();window.scrollTo(0,0);}
 function goProcSub(p){selSupplier=null;nav(p);}
 
 /* ---- 简易表单弹窗（复用既有 #mbox/#mbg，不干扰 openM）---- */
@@ -10014,7 +10014,7 @@ function pgLedger(mod){
   // —— 单一供应商：按月整表录入（网格）——
   const arrAll=arr.filter(r=>r.supplier===selSupplier);
   const dataMonths=[...new Set(arrAll.map(r=>(r.date||'').slice(0,7)).filter(Boolean))];
-  const months=[...new Set([...ensureGridMonths(),...dataMonths])].filter(monthOK).sort().reverse();
+  const months=[...new Set([...ensureGridMonths(),...dataMonths,...(ledgerMonth!=='all'?[ledgerMonth]:[])])].filter(monthOK).sort().reverse();   // mk259：列表选的月份一定带进来
   const curM=(ledgerMonth!=='all'&&months.includes(ledgerMonth))?ledgerMonth:(months.includes(TODAY.slice(0,7))?TODAY.slice(0,7):months[0]);
   const supHead=`<div class="fb"><h2 class="h" style="margin:0;">${cfg.icon} ${selSupplier}</h2><button class="btn ghost sm" onclick="backSupplier()">← ${LANG==="zh"?"供应商列表":"Suppliers"}</button></div>`;
   /* mk251：供应商里面不再有月份标签（业主：12 月录入时点进去会看到 11 月）——月份只在外面的供应商列表选，这里只显示当前是哪个月 */
