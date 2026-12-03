@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk244";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk245";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -4460,12 +4460,17 @@ function meiParseRows(rows,sheet){
         if(isHdr(R[c]))break;
         const nm=R[c];
         if(typeof nm==='string'&&nm.trim()){empty=0;if(/^total/i.test(nm.trim()))continue;
-          items.push({name:nm.replace(/\s*\n\s*/g,' ').trim(),uom:String(R[c+1]==null?'':R[c+1]).replace(/\s*\n\s*/g,' ').trim(),price:meiNum(R[c+2]),qty:meiNum(R[c+3]),total:meiNum(R[c+4]),row:rr+1});}
+          items.push({name:nm.replace(/\s*\n\s*/g,' ').trim(),uom:String(R[c+1]==null?'':R[c+1]).replace(/\s*\n\s*/g,' ').trim(),price:meiNum(R[c+2]),qty:meiNum(R[c+3]),qtyRaw:R[c+3],total:meiNum(R[c+4]),row:rr+1});}
         else{empty++;if(empty>=3)break;}}
       if(!items.length)continue;
       const opex=items.every(i=>MEI_OPEX.test(i.name));
-      const lines=items.filter(i=>i.qty>0).map(i=>{const calc=+((i.price||0)*i.qty).toFixed(2);
-        const chk=(i.price!=null&&i.total!=null&&Math.abs(calc-i.total)>0.05);return Object.assign({},i,{calc,chk,noPrice:!(i.price>0)});});
+      const lines=items.map((i,k)=>({i,k})).filter(o=>o.i.qty>0).map(({i,k})=>{let calc=+((i.price||0)*i.qty).toFixed(2);
+        let chk=(i.price!=null&&i.total!=null&&Math.abs(calc-i.total)>0.05),qty=i.qty,unitFix=false;
+        /* mk245：数量是「小单位」、单价是「一箱」的价（例：花雕酒 40btl，单价是 12 瓶一箱）→ Excel 的合计比 数量×单价 小。
+           业主选：这种行用 Excel 的合计金额，数量换成「几箱」＝合计÷单价。但如果这格合计其实是下一行的（合计栏错位，见 mk187/188），不算。 */
+        if(chk&&i.total>0&&i.total<calc&&i.price>0){const nx=items[k+1];const shift=nx&&Math.abs((nx.price||0)*(nx.qty||0)-i.total)<=0.05;
+          if(!shift){unitFix=true;qty=+(i.total/i.price).toFixed(4);calc=+(+i.total).toFixed(2);chk=false;}}
+        return Object.assign({},i,{qty,calc,chk,unitFix,noPrice:!(i.price>0)});});
       const zeros=items.filter(i=>!(i.qty>0)).map(i=>({name:i.name,uom:i.uom,price:i.price}));   // 库存是 0 的品项：不导入盘点，但可以用来统一品项清单
       if(lines.length||zeros.length)out.push({sheet,hint,row:r+1,opex,lines,zeros});}}
   return out;
@@ -4533,7 +4538,7 @@ function meiRowHTML(i){const zh=LANG==="zh",l=_mei.lines[i],b=_mei.blocks[l.bi];
   const shown=(l.edit||!l.cid||l.how==='guess'||l.how==='multi');
   const sel=shown?`<select style="${(l.on&&!l.cid)||!l.cid?'border-color:#b42318;':''}" onchange="meiPick(${i},this.value)">${meiOpts(l)}</select>`:`<div class="mini">→ ${oEsc(l.sup)} · <b>${oEsc(l.sname)}</b> <a href="javascript:void(0)" onclick="meiSet(${i},'edit',true)">${zh?'改':'edit'}</a></div>`;
   const diff=l.chk?` <span class="pill p-r">${zh?`文件写 ${money(l.total)}，数量×单价＝${money(l.calc)}`:`file ${money(l.total)} ≠ ${money(l.calc)}`}</span>`:'';
-  const np=l.noPrice?` <span class="pill p-a">${zh?'Excel 没单价':'no price'}</span>`:'';
+  const np=(l.noPrice?` <span class="pill p-a">${zh?'Excel 没单价':'no price'}</span>`:'')+(l.unitFix?` <span class="pill p-a">${zh?`数量单位不同（Excel 写 ${oEsc(String(l.qtyRaw))}），按 Excel 合计 ${money(l.total)} 算 ＝ ${+(+l.qty).toFixed(4)} 个进货单位`:'unit differs: using file total'}</span>`:'');
   const addUI=(!l.cid||l.how==='guess'||l.how==='multi')?`<div class="fr" style="margin:6px 0 0;display:flex;gap:6px;"><select id="meiNs-${i}" style="flex:1;min-width:0;">${supplierList().map(v=>`<option value="${oEsc(v.name)}" ${v.name===meiDefSup(l.name,_mei.blocks[l.bi].sheet)?'selected':''}>${oEsc(v.name)}</option>`).join('')}</select><button class="btn ghost sm" onclick="meiAddItem(${i})">${zh?'＋新增为品项':'+ Add item'}</button></div>`:'';
   return `<div class="odc ${l.on?'':'inv-off'}" id="mei-${i}"><div class="odc-h"><label class="inv-ck"><input type="checkbox" ${l.on?'checked':''} onchange="meiSet(${i},'on',this.checked)"><span class="odc-n">${oEsc(l.name)} ${meiBadge(l)}</span></label>
     <div class="mini" style="margin-left:auto;">${+(+l.qty).toFixed(3)} ${oEsc(l.uom)} × ${l.price==null?'—':money(l.price)} = <b>${money(l.calc)}</b></div></div>${diff}${np}<div class="fr" style="margin:6px 0 0;">${sel}</div>${addUI}</div>`;}
