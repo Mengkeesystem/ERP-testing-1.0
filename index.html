@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk243";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk244";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2257,7 +2257,7 @@ function ensureCatalogSeed(data,oid){
     });
   });
   if(oid!=='ck'){if(applyPosDishes1(data))ch=true;if(posPriceTaxOnce(data))ch=true;if(posPriceRestoreOnce(data))ch=true;if(menuPriceOnce(data))ch=true;if(teaPriceOnce(data))ch=true;if(applyPosDishes2(data))ch=true;if(dishSortAll(data.dishCosts))ch=true;}   /* 新 POS 菜单各分店通用（编号一样）；mk212 起不只 OKR 店 */   /* 菜品按业主指定的顺序排好 */
-  if(CATALOG_ADD1.outlets.includes(oid)&&data._catAdd1!==1&&typeof meiKey==='function'){applyCatalogAdd1(data,oid,catn,()=>++vmax,()=>++imax);ch=true;}
+  if(oid&&oid!=='ck'&&oid!=='all'&&data._catAdd1!==1&&typeof meiKey==='function')   /* mk244：业主要其他分店也一样——推广到所有分店（中央厨房 ck 除外），每间店只做一次 */{applyCatalogAdd1(data,oid,catn,()=>++vmax,()=>++imax);ch=true;}
   return ch;
 }
 /* ===== 薪资数据拆分存放（BUILD 1102mk68）=====
