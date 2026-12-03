@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk239";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk240";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -3658,6 +3658,39 @@ function calcFin(){
 }
 /* 食材成本（只用一种：实耗法＝月初库存＋本月进货−月末库存；SUPY 的 Actual food cost）+ 图表 */
 function _arc(cx,cy,r,a0,a1){const pt=a=>[cx+r*Math.cos(Math.PI-a*Math.PI),cy-r*Math.sin(Math.PI-a*Math.PI)];const p0=pt(a0),p1=pt(a1);return `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)}A${r} ${r} 0 0 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`;}
+/* mk240：利润大盘「人工成本占比」（目标 20–25%）+「包装与清洁耗材占比」（目标 1–2.5%）——只读现有数字显示，不改任何计算/存档。
+   分母＝当月净营业额（不含 SST，和食材成本率同一个）。人工＝运营开销 薪资总额+加班+EPF+SOCSO+EIS+人头税（同运营开销页的数，含自动算的）。
+   包装＝当月进货单里供应商名含「包装/Packaging」的金额（这些仍在食材成本里，这里只是另外看占比）；清洁＝运营开销「洗碗水·清洁用品」。 */
+const LABOUR_TARGET=[20,25],PACK_TARGET=[1,2.5];
+function dashRatioData(m){
+  m=m||costMonth;const net=calcRevenue()/1.06;const o=curOpex(m)||{};const ef=k=>{try{return opexEffective(o,m,k)||0;}catch(e){return +o[k]||0;}};
+  const lk=['salaries','ot','epf','socso','eis','levy'];const labour=lk.reduce((s,k)=>s+ef(k),0);
+  let pack=0;(d().purchases||[]).forEach(r=>{if(String(r.date||'').slice(0,7)===m&&/包装|packaging/i.test(String(r.supplier||'')))pack+=(+r.price||0);});
+  const clean=ef('dish');const cons=+o.cons||0;
+  return {net,labour,pack,clean,cons,lPct:net>0?labour/net*100:null,pPct:net>0?(pack+clean)/net*100:null};
+}
+function dashRatioHTML(){
+  const zh=LANG==="zh";if(isAgg())return '';const r=dashRatioData(costMonth);
+  const card=(title,pct,band,amt,sub,go)=>{
+    const st=pct==null?'none':pct>band[1]?'hi':pct<band[0]?'lo':'ok';
+    const col={none:'var(--grey)',hi:'var(--red)',lo:'var(--blue,#2A5FA0)',ok:'var(--green)'}[st];
+    const lab={none:zh?'算不出（这个月还没有营业额）':'No sales yet',hi:zh?`比目标高 ${(pct-band[1]).toFixed(1)}%`:'Above target',lo:zh?`低于目标区间 ${(band[0]-pct).toFixed(1)}%`:'Below target',ok:zh?'在目标区间内':'On target'}[st];
+    const MAX=band[1]*1.6,x=v=>Math.min(100,Math.max(0,v/MAX*100));
+    return `<div class="kpi" style="cursor:pointer;" onclick="${go}"><div class="k">${title}</div>
+      <div class="v sm" style="color:${col};">${pct==null?'—':pct.toFixed(1)+'%'}</div>
+      <div style="position:relative;height:10px;border-radius:6px;background:var(--soft);margin:8px 0 6px;overflow:hidden;">
+        <div style="position:absolute;left:${x(band[0])}%;width:${x(band[1])-x(band[0])}%;top:0;bottom:0;background:var(--green);opacity:.25;"></div>
+        ${pct==null?'':`<div style="position:absolute;left:0;width:${x(pct)}%;top:3px;bottom:3px;border-radius:4px;background:${col};"></div>`}</div>
+      <div class="s mini">${zh?'目标':'Target'} ${band[0]}–${band[1]}% · <b style="color:${col}">${lab}</b></div>
+      <div class="mini" style="margin-top:4px;opacity:.85;">${money(amt)}${sub?' · '+sub:''}</div></div>`;};
+  const pSub=(zh?`包装 ${money(r.pack)} + 清洁 ${money(r.clean)}`:'')+(r.cons>0&&!r.clean?(zh?'（这个月耗材是「只填合计」，清洁部分分不出来）':''):'');
+  return `<h2 class="h">${zh?'人工与耗材占比':'Labour & consumables'} <span class="tag">${monthLabel2(costMonth)}</span></h2>
+  <div class="grid g2" style="margin-bottom:6px;">
+    ${card(zh?'人工成本占营业额':'Labour cost %',r.lPct,LABOUR_TARGET,r.labour,zh?'薪资+加班+EPF/SOCSO/EIS+人头税':'',"nav('opex')")}
+    ${card(zh?'包装与清洁耗材占营业额':'Packaging & cleaning %',r.pPct,PACK_TARGET,r.pack+r.clean,pSub,"nav('opex')")}
+  </div>
+  <div class="mini" style="margin:0 2px 12px;opacity:.8;">${zh?'只是查看占比，不影响任何计算。分母＝本月净营业额（不含 SST）。人工数字来自「运营开销」；包装＝进货单里「包装」供应商的金额，清洁＝运营开销「洗碗水·清洁用品」。点卡片去运营开销。':''}</div>`;
+}
 function dashCostHTML(){
   const zh=LANG==="zh";const cfg=costCfg();const autoPur=monthPurchases();
   const fc=foodCostFor(costMonth);const pur=fc.pur;const cogs=fc.actual;
@@ -3713,6 +3746,7 @@ function pgDash(){
   </div>
 
   ${dashCostHTML()}
+  ${dashRatioHTML()}
   ${trendChartHTML()}
   ${(function(){const mp=monthlyPnL(costMonth);if(!(mp.rev||mp.cogs))return '';const cpc=mp.foodPctN<28?'#0891B2':(mp.foodPctN<=35?'var(--green)':'var(--red)');return `
   <h2 class="h">📅 ${LANG==="zh"?"月度核算":"Monthly Costing"} <span class="tag">${monthLabel2(costMonth)}${monthLocked(costMonth)?' 🔒':''}</span></h2>

@@ -1562,6 +1562,18 @@ window.I18N_ROWS=[
 ["单座饭", "Cơm phần", ""],
 ["汤和其他", "Canh và món khác", ""],
 ["饮料", "Nước uống", ""],
-["白饭", "Cơm trắng", ""]
+["白饭", "Cơm trắng", ""],
+["人工与耗材占比", "Tỷ lệ nhân công & vật tư", ""],
+["人工成本占营业额", "Chi phí nhân công / doanh thu", ""],
+["包装与清洁耗材占营业额", "Bao bì & vệ sinh / doanh thu", ""],
+["目标 {}% ·", "Mục tiêu {}% ·", ""],
+["在目标区间内", "Trong mức mục tiêu", ""],
+["比目标高 {}%", "Cao hơn mục tiêu {}%", ""],
+["低于目标区间 {}%", "Thấp hơn mức mục tiêu {}%", ""],
+["算不出（这个月还没有营业额）", "Chưa tính được (tháng này chưa có doanh thu)", ""],
+["薪资+加班+EPF/SOCSO/EIS+人头税", "lương + tăng ca + EPF/SOCSO/EIS + thuế đầu người", ""],
+["{} · 包装 {} + 清洁 {}", "{} · bao bì {} + vệ sinh {}", ""],
+["（这个月耗材是「只填合计」，清洁部分分不出来）", "(tháng này vật tư chỉ điền tổng, không tách được phần vệ sinh)", ""],
+["只是查看占比，不影响任何计算。分母＝本月净营业额（不含 SST）。人工数字来自「运营开销」；包装＝进货单里「包装」供应商的金额，清洁＝运营开销「洗碗水·清洁用品」。点卡片去运营开销。", "Chỉ để xem tỷ lệ, không ảnh hưởng cách tính nào. Mẫu số = doanh thu thuần tháng này (chưa SST). Số nhân công lấy từ «Chi phí vận hành»; bao bì = tiền nhập hàng của nhà cung cấp «bao bì», vệ sinh = «Nước rửa chén · đồ vệ sinh» trong chi phí vận hành. Bấm vào thẻ để mở chi phí vận hành.", ""]
 ];
 window.I18N_WD={"vi": ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"], "my": ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"]};
