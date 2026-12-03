@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk260";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk261";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2254,7 +2254,7 @@ function ensureCatalogSeed(data,oid){
     if(!data.vendors.some(v=>v.name===sup)&&!data.vendors.some(v=>catn(v.name)===catn(sup)&&catn(sup)!=='杂货')){data.vendors.push({id:++vmax,name:sup,terms:30});ch=true;}   // mk260：业主改过名字的供应商（同一个「(标签)」）不再被重复加一家
     const meta=(typeof SUPPLIER_META!=='undefined'&&SUPPLIER_META[sup])||{};
     (SUPPLIER_CATALOG[sup]||[]).forEach(nm=>{
-      if(!data.items.some(i=>i.name===nm)){const md=meta[nm]||{};data.items.push({id:++imax,name:nm,unit:md.uom||'unit',buyUnit:md.uom||'unit',conv:1,qty:0,cost:0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:md.code||''});ch=true;}
+      if(!data.items.some(i=>i.name===nm||i.origName===nm)){const md=meta[nm]||{};data.items.push({id:++imax,name:nm,unit:md.uom||'unit',buyUnit:md.uom||'unit',conv:1,qty:0,cost:0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:md.code||''});ch=true;}
     });
   });
   if(oid!=='ck'){if(applyPosDishes1(data))ch=true;if(posPriceTaxOnce(data))ch=true;if(posPriceRestoreOnce(data))ch=true;if(menuPriceOnce(data))ch=true;if(teaPriceOnce(data))ch=true;if(applyPosDishes2(data))ch=true;if(dishSortAll(data.dishCosts))ch=true;}   /* 新 POS 菜单各分店通用（编号一样）；mk212 起不只 OKR 店 */   /* 菜品按业主指定的顺序排好 */
@@ -5867,7 +5867,7 @@ function renderAlerts(){const a=alertList();return a.join('')||`<div class="empt
 /* 品项→供应商 映射（来自导入的营运档案目录）*/
 const ITEM_SUPPLIER={};
 (function(){try{if(typeof SUPPLIER_CATALOG==='undefined')return;Object.keys(SUPPLIER_CATALOG).forEach(sup=>{SUPPLIER_CATALOG[sup].forEach(it=>{if(!(it in ITEM_SUPPLIER))ITEM_SUPPLIER[it]=sup;});});}catch(e){}})();
-function itemSupplier(name){return ITEM_SUPPLIER[name]||(LANG==="zh"?"其他 / 未分类":"Others / Unclassified");}
+function itemSupplier(name,it){return ITEM_SUPPLIER[name]||(it&&it.supplier)||(LANG==="zh"?"其他 / 未分类":"Others / Unclassified");}   // mk261：改过名的/自己新增的品项靠 it.supplier 归到供应商，不再掉进「其他」
 let invSupplier=null;
 function setInvSupplier(n){invSupplier=n;render();window.scrollTo(0,0);}
 function backInvSupplier(){invSupplier=null;render();window.scrollTo(0,0);}
@@ -5899,7 +5899,7 @@ function pgInvBody(){
   const addBtns=`<div class="dv-tools" style="margin-top:2px;">${canW('proc')?`<button class="btn brand sm" onclick="openM('item')">+ ${zh?"品项":"Item"}</button>`:''}
       ${actm([{l:zh?"建议订货":"Suggest order",on:"openM('suggest')"},canW('proc')&&{l:zh?"批量设定最低/标准库存":"Set min / par",on:"openInvLevels('"+(invSupplier?invSupplier.replace(/\\/g,"\\\\").replace(/'/g,"\\'"):'')+"')"},canW('proc')&&{l:zh?"批量导入":"Bulk import",on:"bulkAddForm('item')"},canW('proc')&&{l:zh?"用月均价重算成本":"Recalc cost from month avg",on:"recalcCostForm()"},canW('proc')&&{l:zh?"导入供应商全部品项":"Import supplier items",on:"importSupplierItems()"}])}</div>`;
   // 按供应商分组
-  const groups={};(x.items||[]).forEach(i=>{const s=itemSupplier(i.name);(groups[s]=groups[s]||[]).push(i);});
+  const groups={};(x.items||[]).forEach(i=>{const s=itemSupplier(i.name,i);(groups[s]=groups[s]||[]).push(i);});
   const tHead=`<thead><tr><th>${zh?"品名":"Item"}</th><th>${zh?"库存":"Qty"}</th><th>${zh?"加权单价":"W.Cost"}</th><th>${zh?"净料成本":"Net Cost"}</th><th>${zh?"库存值":"Value"}</th><th>${zh?"批次/状态":"Batch"}</th>${canW('proc')?`<th>${zh?"操作":"Action"}</th>`:''}</tr></thead>`;
   // —— 供应商列表视图 ——
   if(!invSupplier){
@@ -5961,7 +5961,7 @@ function stockCounts(items){const o={neg:0,low:0,high:0,ok:0,unset:0};items.forE
 function weeklyUse(name){const from=new Date(Date.now()-56*864e5).toISOString().slice(0,10);let q=0;(d().purchases||[]).forEach(r=>{if(r.item===name&&(r.date||'')>=from)q+=FISH_SUPPLIERS.includes(r.supplier)?(+r.weight||0):(+r.qty||0);});return q/8;}
 function openInvLevels(sup){
   const zh=LANG==="zh";if(!canW('proc'))return;
-  const items=(d().items||[]).filter(i=>!sup||itemSupplier(i.name)===sup).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const items=(d().items||[]).filter(i=>!sup||itemSupplier(i.name,i)===sup).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   window._lvItems=items.map(i=>i.id);
   const rows=items.map((i,k)=>`<div class="odc"><div class="odc-h"><div class="odc-n">${oEsc(i.name)}</div><div class="mini" style="flex:none;">${zh?'现有':'Qty'} ${num(i.qty)} ${oEsc(i.unit)}${weeklyUse(i.name)>0?` · ${zh?'每周约进':'wk'} ${num(weeklyUse(i.name))}`:''}</div></div>
     <div class="odc-f"><label>${zh?'最低库存':'Minimum'}<input class="odnum" id="lv_min_${k}" inputmode="decimal" value="${stockMin(i)==null?'':stockMin(i)}"></label><label>${zh?'标准库存':'Par'}<input class="odnum" id="lv_par_${k}" inputmode="decimal" value="${(+i.par||'')}"></label></div></div>`).join('')||`<div class="empty">${zh?'没有品项':'No items'}</div>`;
@@ -6338,7 +6338,7 @@ async function importSupplierItems(){
     if(BOM_EXCLUDE_SUPPLIERS.includes(sup))return;
     (SUPPLIER_CATALOG[sup]||[]).forEach(name=>{
       if(name==='Daily Total Amount （RM)')return; // 表尾合计行，不是真品项
-      if(items.find(i=>i.name===name))return; // 已存在就跳过，不重复加
+      if(items.find(i=>i.name===name||i.origName===name))return; // 已存在（含改过名的）就跳过，不重复加
       const meta=(typeof SUPPLIER_META!=='undefined'&&SUPPLIER_META[sup]&&SUPPLIER_META[sup][name])||{};
       const nid=Math.max(0,...items.map(i=>i.id),0)+1;
       items.push({id:nid,name,unit:meta.uom||'',buyUnit:'',conv:1,qty:0,cost:0,cat:'其他',par:0,yield:100,batches:[]});
@@ -9077,8 +9077,28 @@ async function saveItem(){
   const qty=+document.getElementById('i_qty').value||0;
   const obj={name:n,cat:document.getElementById('i_cat').value,unit:document.getElementById('i_unit').value,buyUnit:document.getElementById('i_buy').value||'unit',conv:+document.getElementById('i_conv').value||1,qty,cost:+document.getElementById('i_cost').value||0,par:+document.getElementById('i_par').value||0,min:(document.getElementById('i_min').value.trim()===''?undefined:Math.max(0,+document.getElementById('i_min').value||0)),yield:+document.getElementById('i_yield').value||100};
   {const pr=document.getElementById('i_pcs_row');if(pr&&pr.style.display!=='none')obj.pcs=+(document.getElementById('i_pcs').value)||0;}
-  if(_editId){const it=d().items.find(i=>i.id===_editId);if(it){Object.assign(it,obj);if(it.batches&&it.batches[0])it.batches[0].exp=document.getElementById('i_exp').value||it.batches[0].exp;auditLog("编辑品项",n,"","");}}
-  else{d().items.push({id:Date.now(),...obj,batches:[{qty,exp:document.getElementById('i_exp').value||"2027-01-01",in:TODAY}]});auditLog("新增品项",n,"","+"+qty);}
+  if(_editId){const it=d().items.find(i=>i.id===_editId);if(it){const oldN=it.name;if(!obj.cat)obj.cat=it.cat||'';
+    if(oldN&&n!==oldN){   // mk261：改名——记住原来的名字（免得目录又把旧名字补回来），并把进货单目录/记录里的名字一起改
+      if(!it.origName&&ITEM_SUPPLIER[oldN])it.origName=oldN;
+      const dupe=d().items.find(x=>x.id!==it.id&&x.name===n);
+      if(dupe){   // 已经有同名品项（例如以前改名没成功留下的空壳）：它是空的才可以并掉
+        if((+dupe.qty||0)>0||(dupe.batches||[]).some(x=>(+x.qty||0)>0)){alert(LANG==="zh"?"已有同名品项，而且它有库存，不能直接并。请先到库存把它的数量处理掉。":"Name exists and has stock");return;}
+        if(!confirm(LANG==="zh"?"已经有一个同名的空品项「"+n+"」，要把它并进来吗？（空的会被删掉）":"Merge with the empty item of the same name?"))return;
+        d().items=d().items.filter(x=>x.id!==dupe.id);if(!it.supplier&&dupe.supplier)it.supplier=dupe.supplier;if(!it.origName&&dupe.origName)it.origName=dupe.origName;}
+      const D=d();Object.keys(D.gridCat||{}).forEach(sp=>(D.gridCat[sp]||[]).forEach(c=>{if(c.name===oldN)c.name=n;}));
+      ['purchases','grn','monthEnd'].forEach(k=>(D[k]||[]).forEach(r=>{if(r.item===oldN)r.item=n;}));
+      ['wasteLog','stocktakes','offers','staffMeals','moves','transfers','expiryLots'].forEach(k=>(D[k]||[]).forEach(r=>{if(r.item===oldN)r.item=n;}));
+      if(!it.supplier&&ITEM_SUPPLIER[oldN])it.supplier=ITEM_SUPPLIER[oldN];
+      (D.dishCosts||[]).forEach(dc=>(dc.ing||[]).forEach(ig=>{if(ig.link===oldN)ig.link=n;}));   // 配方关联是按品名
+      if(D.shelfDays&&D.shelfDays['item:'+oldN]!=null){if(D.shelfDays['item:'+n]==null)D.shelfDays['item:'+n]=D.shelfDays['item:'+oldN];delete D.shelfDays['item:'+oldN];}
+      if(D.meiAlias)Object.keys(D.meiAlias).forEach(k=>{if(D.meiAlias[k]===oldN)D.meiAlias[k]=n;else if(D.meiAlias[k]&&typeof D.meiAlias[k]==='object'&&D.meiAlias[k].name===oldN)D.meiAlias[k].name=n;});
+      try{auditLog("品项改名",oldN+" → "+n);}catch(e){}}
+    Object.assign(it,obj);if(it.batches&&it.batches[0])it.batches[0].exp=document.getElementById('i_exp').value||it.batches[0].exp;auditLog("编辑品项",n,"","");}}
+  else{const ex=d().items.find(x=>x.name===n);
+    if(ex){if(!ex.supplier&&!ITEM_SUPPLIER[n]&&invSupplier&&curPage==='inv'&&(d().vendors||[]).some(v=>v.name===invSupplier)){ex.supplier=invSupplier;auditLog("品项归入供应商",n+" → "+invSupplier);await save();closeM();render();return;}   // 以前新增失败留下的、没有供应商的同名品项：归到这家
+      alert(LANG==="zh"?"已有同名品项":"Name exists");return;}
+    if(invSupplier&&curPage==='inv'&&(d().vendors||[]).some(v=>v.name===invSupplier))obj.supplier=invSupplier;   // mk261：在某家供应商里新增，就归到这家（不再掉进「其他」）
+    d().items.push({id:Date.now(),...obj,batches:[{qty,exp:document.getElementById('i_exp').value||"2027-01-01",in:TODAY}]});auditLog("新增品项",n,"","+"+qty);}
   await save();closeM();render();
 }
 async function savePO(){
