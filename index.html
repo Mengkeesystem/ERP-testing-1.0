@@ -1534,7 +1534,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk246";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk247";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2404,7 +2404,7 @@ function isTotalRowName(n){return /^\s*daily\s*total\s*amount/i.test(String(n||'
    行：[供应商, 系统品名, 数量, 单价, 金额, 开销品(1=算运营开销不算食材库存), Excel 原名]；数量单位不同的行（花雕酒/椰浆等）已按 Excel 合计换成进货单位。
    new：系统里没有、要新增的品项 [供应商, 品名, 单位, 单价, Excel 原名]。只在 b2 的 11 月一条月末盘点都没有时才写；无论写没写都记 _papaMe11，以后不会再跑。 */
 const PAPA_ME11={month:"2026-11",
- new:[["(中央)TCY OKR SB", "Black Bean SOS 炒鱼头酱", "1Kg /Pkt", 11, "Black Bean SOS 炒鱼头酱"], ["(酱油）LAI YUAN SAUCE", "Yellow Cap Soy (黄盖)普通酱油", "Btl", 25, "Yellow Cap Soy (黄盖)普通酱油"], ["(酱油）LAI YUAN SAUCE", "White Vinegar 白醋", "Btl", 9, "White Vineger 白醋"], ["(包装) Packaging", "Rubber Band (1kg) 塑胶圈", "Pkt", 15.5, "E & C Rubber Band(1kg) 塑胶圈"], ["(包装) Packaging", "Toothpick 牙签", "Pkt", 8, "Toothpick 牙签"], ["(包装) Packaging", "Garbage Bag 垃圾袋", "10Pcs / Pkt", 15, "Grabbage Bag 垃圾袋"]],
+ new:[["(酱油）LAI YUAN SAUCE", "White Vinegar 白醋", "Btl", 9, "White Vineger 白醋"], ["(包装) Packaging", "Rubber Band (1kg) 塑胶圈", "Pkt", 15.5, "E & C Rubber Band(1kg) 塑胶圈"], ["(包装) Packaging", "Toothpick 牙签", "Pkt", 8, "Toothpick 牙签"], ["(包装) Packaging", "Garbage Bag 垃圾袋", "10Pcs / Pkt", 15, "Grabbage Bag 垃圾袋"]],
  rows:[
 ["(菜)SUNNY KHOR FOOD TRADING SB", "Daun Bawang 青葱", 0.2, 4.5, 0.9, 0, "Daun Bawang 青葱"],
 ["(菜)SUNNY KHOR FOOD TRADING SB", "Romain 油麦胆", 2, 6.5, 13.0, 0, "Romain 油麦胆"],
@@ -2470,7 +2470,7 @@ const PAPA_ME11={month:"2026-11",
 ["(中央)TCY OKR SB", "Kam Heong Sauce 金香酱", 2, 26.9, 53.8, 0, "Kam Heong Sauce 金香酱"],
 ["(中央)TCY OKR SB", "Sweet & Sour Sauce 咕佬肉酱", 10, 6.5, 65.0, 0, "Sweet & Sour Sauce 咕佬肉酱"],
 ["(中央)TCY OKR SB", "Spicy Bean Sauce 辣酱蒸酱", 2, 18, 36, 0, "Spicy Bean Sauce 辣酱蒸酱"],
-["(中央)TCY OKR SB", "Black Bean SOS 炒鱼头酱", 3, 11, 33, 0, "Black Bean SOS 炒鱼头酱"],
+["(中央)TCY OKR SB", "Black Bean Sauce 面豉豆豉酱", 3, 11, 33, 0, "Black Bean SOS 炒鱼头酱"],
 ["(中央)TCY OKR SB", "Sayur Masin Hancur 菜脯（咸）", 0.3329, 7, 2.33, 0, "Sayur Masin Hancur 菜脯（咸）"],
 ["(中央)TCY OKR SB", "Sayur Manis Hancur 菜脯（甜）", 0.3329, 7, 2.33, 0, "Sayur Manis Hancur 菜脯（甜）"],
 ["(中央)TCY OKR SB", "麦芽糖 Maltose", 6, 5, 30, 0, "麦芽糖 Maltose"],
@@ -2479,7 +2479,7 @@ const PAPA_ME11={month:"2026-11",
 ["(中央)TCY OKR SB", "Garlic 蒜米", 2, 56, 112, 0, "Garlic 蒜米"],
 ["(中央)TCY OKR SB", "Winfuel Thermogel 胶状燃料", 33, 6.8, 224.4, 0, "Winfuel Thermogel 胶状燃料"],
 ["(中央)TCY OKR SB", "Coarse Grain Sugar 粗白砂糖", 8, 2.85, 22.8, 0, "Coarse Grain Sugar 粗白砂糖"],
-["(酱油）LAI YUAN SAUCE", "Yellow Cap Soy (黄盖)普通酱油", 6, 25, 150, 0, "Yellow Cap Soy (黄盖)普通酱油"],
+["(酱油）LAI YUAN SAUCE", "黄盖酱油（蒸鱼） Yellow Soy (4Kg)", 6, 25, 150, 0, "Yellow Cap Soy (黄盖)普通酱油"],
 ["(酱油）LAI YUAN SAUCE", "青盖酱油（普通酱油）Green Soy(6Kg)", 5, 12, 60, 0, "Green Cap Soy (青盖)普通酱油"],
 ["(酱油）LAI YUAN SAUCE", "蚝油 Oyster Sauce （5.8Kg)", 5, 23, 115, 0, "Oyster Sauce 蚝油"],
 ["(酱油）LAI YUAN SAUCE", "White Vinegar 白醋", 1, 9, 9, 0, "White Vineger 白醋"],
@@ -2550,6 +2550,29 @@ function papaMeOnce(oid){
     b.meiAlias[meiKey(al)]={sup,name:c.name};});
   b._papaMe11=1;   // 全部写完才标记（中途出错就下次登录再试）
   try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入月末盘点（PAPA 11月，业主发来的 Excel）',detail:`${PAPA_ME11.rows.length} 项：食材库存 ${food.toFixed(2)}，开销品 ${op.toFixed(2)}（算运营开销）`+(added.length?`；新增品项：${added.join('、')}`:''),old:'',new:''});}catch(e){}
+  return true;
+}
+/* mk247：业主更正——Excel 的「Yellow Cap Soy (黄盖)普通酱油」＝系统的「黄盖酱油（蒸鱼）」，「Black Bean SOS 炒鱼头酱」＝「面豉豆豉酱」。
+   mk246 已经把它们当新品项建了的店（只有 b2）：把 11 月盘点记录搬到原有品项，删掉那两个新品项（没有其他记录用到时），导入对照也改指原有品项。 */
+const PAPA_ME_FIX1=[["(酱油）LAI YUAN SAUCE","Yellow Cap Soy (黄盖)普通酱油","黄盖酱油（蒸鱼） Yellow Soy (4Kg)"],["(中央)TCY OKR SB","Black Bean SOS 炒鱼头酱","Black Bean Sauce 面豉豆豉酱"]];
+function papaMeFixOnce(oid){
+  if(oid!=='b2'||!curUser||!['owner','hrmgr','area'].includes(curUser.role))return false;
+  const b=DB[oid];if(!b||b._papaMeFix1===1)return false;
+  b.gridCat=b.gridCat||{};b.meiAlias=b.meiAlias||{};const log=[];
+  PAPA_ME_FIX1.forEach(([sup,from,to])=>{
+    b.meiAlias[meiKey(from)]={sup,name:to};
+    const cat=b.gridCat[sup]||[];const src=cat.find(c=>c.name===from),dst=cat.find(c=>c.name===to)||cat.find(c=>meiKey(c.name)===meiKey(to));
+    if(!src)return;if(!dst){log.push(from+'：找不到「'+to+'」，没动');return;}
+    (b.monthEnd||[]).filter(r=>r.supplier===sup&&r.cid===src.cid).forEach(r=>{
+      const ex=b.monthEnd.find(x=>x!==r&&x.supplier===sup&&x.cid===dst.cid&&x.date===r.date);
+      if(ex){ex.qty=+((+ex.qty||0)+(+r.qty||0)).toFixed(4);ex.price=+((+ex.price||0)+(+r.price||0)).toFixed(2);b.monthEnd.splice(b.monthEnd.indexOf(r),1);}
+      else{r.cid=dst.cid;r.item=dst.name;r.code=dst.code||'';r.uom=dst.uom||r.uom||'';}
+      log.push(from+' '+r.date+' → '+dst.name);});
+    const used=['purchases','grn','monthEnd','wasteLog','transfers','moves'].some(k=>(b[k]||[]).some(r=>r.cid===src.cid||(r.supplier===sup&&r.item===from)));
+    if(!used){b.gridCat[sup]=cat.filter(c=>c!==src);const it=(b.items||[]).find(i=>i.name===from&&!(+i.qty));if(it)b.items.splice(b.items.indexOf(it),1);log.push('删除品项 '+from);}
+    else log.push(from+' 还有其他记录用到，品项保留');});
+  b._papaMeFix1=1;
+  if(log.length)try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'月末盘点品项合并（业主指定）',detail:log.join('；'),old:'',new:''});}catch(e){}
   return true;
 }
 function meDedupe(b){   // 保险：两部手机同时写入同一批月末盘点，合并后会出现一模一样的两条——同一格（供应商+品项+日期）内容完全一样的只留一条
@@ -2891,7 +2914,7 @@ async function loadDB(){
   const [res,ckCh,xrOk,piiRes]=await Promise.all([Promise.all(mine.map(o=>attachPayroll(o.id).catch(()=>false))),loadCkOrder().catch(()=>false),loadXreqs().catch(()=>false),Promise.all(mine.map(o=>attachPii(o.id).catch(()=>false).then(async r=>{const r2=await attachFin(o.id).catch(()=>false);return r||r2;})))]);
   await pOrders;
   mine.forEach((o,i)=>{if(res[i]||piiRes[i])dirty.add(o.id);});
-  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id),m5=papaFixOnce(o.id),m6=papaUndoOnce(o.id),m7=papaLalaOnce(o.id);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}if(papaMeOnce(o.id))dirty.add(o.id);if(meDedupe(DB[o.id]))dirty.add(o.id);}catch(e){}});
+  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id),m5=papaFixOnce(o.id),m6=papaUndoOnce(o.id),m7=papaLalaOnce(o.id);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}if(papaMeOnce(o.id))dirty.add(o.id);if(papaMeFixOnce(o.id))dirty.add(o.id);if(meDedupe(DB[o.id]))dirty.add(o.id);}catch(e){}});
   if(ckCh)dirty.add('ck');
   if(xrOk){mine.forEach(o=>{if(applyApprovedFor(o.id))dirty.add(o.id);});}
   for(const id of dirty){try{await save(id);}catch(e){}}
@@ -2939,7 +2962,7 @@ async function reloadOutlet(oid,force){
   const q=_cloudWrites['erpv2:'+oid];if(q&&(q.running||q.pending!=null))return false;   // 有没存完的改动：别拿旧的盖掉它
   if(!force&&_reloadAt[oid]&&Date.now()-_reloadAt[oid]<20000)return false;
   try{const r=await Store.get('erpv2:'+oid);if(r){const sg=_sigOf(r.value);const same=_rawSig[oid]===sg;
-    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid),m5=papaFixOnce(oid),m6=papaUndoOnce(oid),m7=papaLalaOnce(oid);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[oid].dishCosts);ch=true;}}if(papaMeOnce(oid))ch=true;if(meDedupe(DB[oid]))ch=true;if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
+    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid),m5=papaFixOnce(oid),m6=papaUndoOnce(oid),m7=papaLalaOnce(oid);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[oid].dishCosts);ch=true;}}if(papaMeOnce(oid))ch=true;if(papaMeFixOnce(oid))ch=true;if(meDedupe(DB[oid]))ch=true;if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
     _rawSig[oid]=sg;_reloadAt[oid]=Date.now();return !same;}}catch(e){}
   return false;
 }
