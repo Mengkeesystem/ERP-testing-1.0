@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk267";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk268";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -7226,7 +7226,7 @@ function dashRatioHTML(){
     ${card(zh?'人工成本占营业额':'Labour cost %',r.lPct,LABOUR_TARGET,r.labour,zh?'薪资+加班+EPF/SOCSO/EIS+人头税':'',"nav('opex')")}
     ${card(zh?'包装与清洁耗材占营业额':'Packaging & cleaning %',r.pPct,PACK_TARGET,r.supplies,pSub,"nav('opex')")}
   </div>
-  <div class="mini" style="margin:0 2px 12px;opacity:.8;">${zh?'只是查看占比，不影响任何计算。分母＝本月净营业额（不含 SST）。人工数字来自「运营开销」；包装与清洁耗材＝包装＋餐巾纸＋煤气＋洗碗水·清洁用品（含厕纸）＋复印卷纸，不管记在食材成本还是运营开销，这里只是加起来看（包装和餐巾纸仍算食物成本，煤气/清洁/卷纸/厕纸 12 月起仍算运营开销，只是在这里一起看）。点卡片去运营开销。':''}</div>`;
+  ${zh?`<details class="hintd" style="margin:0 2px 12px;"><summary>怎么算的</summary><div>`+'只是查看占比，不影响任何计算。分母＝本月净营业额（不含 SST）。人工数字来自「运营开销」；包装与清洁耗材＝包装＋餐巾纸＋煤气＋洗碗水·清洁用品（含厕纸）＋复印卷纸，不管记在食材成本还是运营开销，这里只是加起来看（包装和餐巾纸仍算食物成本，煤气/清洁/卷纸/厕纸 12 月起仍算运营开销，只是在这里一起看）。点卡片去运营开销。'+`</div></details>`:''}`;
 }
 /* mk265：「全部分店（总和）」的利润大盘——逐间店用它自己的资料算（月初/月末库存、进货、营业额、开销、招待、员工餐…），再加起来。
    每间店有改动（save/重读）汇总缓存 _aggCache 就会换新，这里跟着重算，所以分店一改这边就看得到。只读，不存任何东西。中央厨房不算（它的货已经卖给分店，算进来会重复）。 */
@@ -7273,7 +7273,8 @@ function dashCostAggHTML(){
   return `<div class="fb" style="margin-top:6px;"><h2 class="h" style="margin:0;">${zh?"食材成本":"Food Cost"} <span class="tag">${monthLabel2(costMonth)}</span> <span class="tag">${zh?'全部分店加总':'All branches'}</span></h2></div>
     <div class="card" style="padding:16px;margin:8px 0 12px;">
       <div class="cc-wrap"><div class="cc-g">${gauge}<div class="mini" style="text-align:center;">${zh?`目标 <b>${T}%</b>（各店目标按营业额加权）`:`Target ${T}%`}</div><div class="mini" style="text-align:center;margin-top:2px;color:${col};font-weight:700;">${stt==='none'?'':stt==='ok'?(zh?`达标（比目标低 ${(T-pct).toFixed(1)}%）`:'On target'):(zh?`比目标高 ${(pct-T).toFixed(1)}%`:`${(pct-T).toFixed(1)}% over`)}</div></div><div class="cc-b">${bars}<div class="mini" style="margin-top:8px;">${zh?`净营业额 ${money(netM)}（${A.nRev}/${A.rows.length} 间店有营业额）· 实际食材成本 ÷ 净营业额 = 成本率`:`Net sales ${money(netM)}`}</div></div></div>
-      <div class="mini" style="margin-top:10px;">${zh?`每一行都是把各分店「利润大盘」上的数直接加起来（每间店自己的月初/月末库存、手填或自动的进货、手填或 POS 的营业额、招待、员工餐）。${(fc.ent>0||fc.staff>0)&&netM>0?`扣除招待/员工餐前 <b>${pctBefore.toFixed(1)}%</b> → 扣除后 <b>${pct.toFixed(1)}%</b>。`:''}${(()=>{const z=A.rows.filter(x=>!(x.netM>0)&&x.fc.actual>0);return z.length?`<br><span style="color:var(--amber);">${z.map(x=>x.name).join('、')} 这个月有食材成本、但还没有营业额（营业额算 0），所以合计成本率会偏高。</span>`:'';})()}<br>这里不能直接改数字；要改哪间店，点下面表格那一行切过去改，改完这里自动更新。`:''}</div>
+      ${(()=>{const z=A.rows.filter(x=>!(x.netM>0)&&x.fc.actual>0);return z.length&&zh?`<div class="mini" style="margin-top:10px;color:var(--amber);">${z.map(x=>x.name).join('、')} 这个月有食材成本、但还没有营业额，合计成本率会偏高。</div>`:'';})()}
+      ${zh?`<details class="hintd" style="margin-top:8px;"><summary>怎么算的</summary><div>每一行都是把各分店「利润大盘」上的数直接加起来（每间店自己的月初/月末库存、手填或自动的进货、手填或 POS 的营业额、招待、员工餐）。${(fc.ent>0||fc.staff>0)&&netM>0?`扣除招待/员工餐前 <b>${pctBefore.toFixed(1)}%</b> → 扣除后 <b>${pct.toFixed(1)}%</b>。`:''}<br>还没有营业额的店，营业额算 0。<br>这里不能直接改数字；要改哪间店，点下面表格那一行切过去改，改完这里自动更新。</div></details>`:''}
       ${tbl}
     </div>`;
 }
@@ -7298,7 +7299,7 @@ function dashCostHTML(){
   return `<div class="fb" style="margin-top:6px;"><h2 class="h" style="margin:0;">${zh?"食材成本":"Food Cost"} <span class="tag">${monthLabel2(costMonth)}</span></h2></div>
     <div class="card" style="padding:16px;margin:8px 0 12px;">
       <div class="cc-wrap"><div class="cc-g">${gauge}<div class="mini" style="text-align:center;">${zh?`目标 <b>${T}%</b>`:`Target ${T}%`}${canEditTarget()?` · <a href="#" onclick="setFoodTarget();return false;" style="text-decoration:underline;">${zh?'修改':'edit'}</a>`:''}</div><div class="mini" style="text-align:center;margin-top:2px;color:${col};font-weight:700;">${stt==='none'?'':stt==='ok'?(zh?`达标（比目标低 ${(T-pct).toFixed(1)}%）`:'On target'):(zh?`比目标高 ${(pct-T).toFixed(1)}%`:`${(pct-T).toFixed(1)}% over`)}</div></div><div class="cc-b">${bars}<div class="mini" style="margin-top:8px;">${zh?`净营业额 ${money(netM)} · 实耗 ÷ 净营业额 = 成本率`:`Net sales ${money(netM)}`}</div></div></div>
-      <div class="mini" style="margin-top:10px;">${zh?`食材成本率 ＝ 实际食材成本 ÷ 净营业额（食物＋饮料＋啤酒，不含 SST）。${(fc.ent>0||fc.staff>0)&&netM>0?`扣除前 <b>${pctBefore.toFixed(1)}%</b> → 扣除后 <b>${pct.toFixed(1)}%</b>。`:''}招待按售价 ${fc.entPct}% 当成本${(canEditTarget()&&finWriter(curOutlet))?` · <a href="#" onclick="setEntPct();return false;" style="text-decoration:underline;">修改</a>`:''}；员工餐到「采购进销 → 员工餐」记成本价。`:''}${fc.oldStaffN?(zh?`<br><span style="color:var(--amber);">招待赠送里另有 ${fc.oldStaffN} 笔原因写「员工餐」的记录（售价 ${money(fc.oldStaffV)}），没有算进扣除，避免重复；请改记到「员工餐」页。</span>`:''):''}</div>
+      ${zh?`<details class="hintd" style="margin-top:10px;"><summary>怎么算的</summary><div>食材成本率 ＝ 实际食材成本 ÷ 净营业额（食物＋饮料＋啤酒，不含 SST）。${(fc.ent>0||fc.staff>0)&&netM>0?`扣除前 <b>${pctBefore.toFixed(1)}%</b> → 扣除后 <b>${pct.toFixed(1)}%</b>。`:''}招待按售价 ${fc.entPct}% 当成本${(canEditTarget()&&finWriter(curOutlet))?` · <a href="#" onclick="setEntPct();return false;" style="text-decoration:underline;">修改</a>`:''}；员工餐到「采购进销 → 员工餐」记成本价。</div></details>`:''}${fc.oldStaffN?(zh?`<div class="mini" style="color:var(--amber);">招待赠送里另有 ${fc.oldStaffN} 笔原因写「员工餐」的记录（售价 ${money(fc.oldStaffV)}），没有算进扣除，避免重复；请改记到「员工餐」页。</div>`:''):''}
       <div class="grid g3 cc-in" style="margin-top:14px;">
         <label>${zh?"月初库存 RM":"Opening RM"}<input type="number" inputmode="decimal" step="0.01" value="${+(+cfg.openStock||0).toFixed(2)}" onchange="setCostParam('openStock',+this.value)"></label>
         <label>${zh?"本月进货 RM":"Purchases RM"}<input type="number" inputmode="decimal" step="0.01" placeholder="${autoPur.toFixed(2)}" value="${cfg.purOverride!=null?cfg.purOverride:''}" onchange="setCostParam('purOverride',this.value)"></label>
@@ -7306,7 +7307,7 @@ function dashCostHTML(){
       ${cfg.legacy?`<div class="mini" style="margin-top:6px;color:var(--amber);">${zh?'上面有旧的手填数（以前版本填的，不分月份）。想改成按月份自动读月末盘点：把月初、月末库存清成 0 再重填。':''}</div>`:''}
       ${(cfg.openAuto||cfg.closeAuto)?`<div class="mini" style="margin-top:6px;color:var(--green);">${zh?`${cfg.openAuto?'月初库存＝上个月月末盘点':''}${cfg.openAuto&&cfg.closeAuto?'；':''}${cfg.closeAuto?'月末库存＝本月月末盘点':''}（自动读取；要改就直接在上面填，填的数优先，清成 0 就回到自动）`:''}</div>`:''}
       <div class="grid g3 cc-in" style="margin-top:10px;"><label style="grid-column:1/-1;">${zh?`${monthLabel2(costMonth)} 净营业额 RM（POS 报表的 NET SALES，不含 SST）`:`Net sales RM (excl. SST)`}<input type="number" inputmode="decimal" step="0.01" value="${revManualNet(costMonth)||''}" placeholder="${zh?'填了就优先用这个数（比 POS 每道菜加总准）':'manual'}" ${(isAgg()||!finWriter(curOutlet))?'disabled':''} onchange="setRevManual(this.value)"></label></div>
-      <div class="mini" style="margin-top:8px;">${zh?`本月进货留空＝自动取 ${monthLabel2(costMonth)} 的进货单（现在 ${money(autoPur)}），注意自动数会把洗洁精、煤气这类开销也算进去，要的话请手填「本月进货」。月底盘点后填「月末库存」就出真账。营业额：手填了净营业额（NET SALES）就优先用手填的；没填才用导入的 POS 每道菜销量加起来。`:`Leave purchases empty to use the month's purchases.`}</div>
+      ${zh?`<details class="hintd" style="margin-top:8px;"><summary>进货和营业额怎么取</summary><div>本月进货留空＝自动取 ${monthLabel2(costMonth)} 的进货单（现在 ${money(autoPur)}），注意自动数会把洗洁精、煤气这类开销也算进去，要的话请手填「本月进货」。月底盘点后填「月末库存」就出真账。营业额：手填了净营业额（NET SALES）就优先用手填的；没填才用导入的 POS 每道菜销量加起来。</div></details>`:''}
     </div>`;
 }
 function pgDash(){
@@ -7355,7 +7356,7 @@ function pgDash(){
     <div class="row"><span>= ${LANG==="zh"?"毛利润":"Gross Profit"}</span><b>${money(f.grossProfit)}</b></div>
     <div class="row ind"><span>− ${LANG==="zh"?"运营开销 OpEx":"OpEx"} <span class="mini">(${monthLabel2(costMonth)})</span></span><span class="r-neg">${money(f.opex)}</span></div>
     ${f.dedApplied>0?`<div class="row ind"><span>− ${LANG==="zh"?"招待食材成本":"ENT cost"}</span><span class="r-neg">${money(f.entCost)}</span></div><div class="row ind"><span>− ${LANG==="zh"?"员工餐成本":"Staff meals"}</span><span class="r-neg">${money(f.staffCost)}</span></div>`:''}
-    <div class="row ind"><span class="mini">${LANG==="zh"?`报废 ${money(f.waste)} 已经包含在食材成本里（实耗法），不再另外扣；招待、员工餐从食材成本里拿出来另列，净利润不变`:''}</span><span></span></div>
+    ${LANG==="zh"?`<details class="hintd" style="margin:6px 0;"><summary>怎么算的</summary><div>报废 ${money(f.waste)} 已经包含在食材成本里（实耗法），不再另外扣；招待、员工餐从食材成本里拿出来另列，净利润不变。</div></details>`:''}
     <div class="row tot"><span>= ${LANG==="zh"?"净利润 Net Profit":"Net Profit"}</span><span class="${f.netProfit>=0?'pos':'r-neg'}">${money(f.netProfit)}</span></div>
   </div>
 

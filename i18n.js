@@ -1590,5 +1590,7 @@ window.I18N_ROWS=[
 ["食材库存","Tồn kho nguyên liệu",""],
 ["总额","Tổng",""],
 ["家有记录","quán có ghi",""],
+["怎么算的","Cách tính",""],
+["进货和营业额怎么取","Lấy số nhập hàng và doanh thu thế nào",""],
 ];
 window.I18N_WD={"vi": ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"], "my": ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"]};
