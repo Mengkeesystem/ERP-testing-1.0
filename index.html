@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk261";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk262";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2574,6 +2574,206 @@ function papaMeFixOnce(oid){
     else log.push(from+' 还有其他记录用到，品项保留');});
   b._papaMeFix1=1;
   if(log.length)try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'月末盘点品项合并（业主指定）',detail:log.join('；'),old:'',new:''});}catch(e){}
+  return true;
+}
+/* mk262：PJ（b3）2026 年 11 月月末盘点——业主发来的 Excel（PJ 11月盘点）由开发这边逐行核对后一次性写进去（规则同 PAPA mk246）。
+   行：[供应商(目录名), 系统品名, 数量, 单价, 金额(=数量×单价), 开销品(1=算运营开销不算食材库存), Excel 原名, Excel 单位]。
+   Excel 本身对不上的地方：包装 K&L 表的 Total 栏从第 13 行起错位引用下一行（照规则用 数量×单价）、Individul Starw 那行没算进合计、
+   牙签没单价（照 PAPA 用 RM8/pkt）；皮蛋写 43 是 43 粒不是 43 箱（业主 2026-12-04 确认），按 43÷60 箱记，金额 RM38.70。供应商按名字/开头标签在运行时找（线上可能改过名）；品项只认 精确名/同 key/导入对照/中英文都一样，
+   都没有才新增（编号固定，按「供应商+品名」算），不做模糊猜。只在执行董事/人事经理/运营经理登录、b3 的 11 月一条月末盘点都没有时才写。 */
+const PJ_ME11={month:"2026-11",
+ rows:[
+["(菜)SUNNY KHOR FOOD TRADING SB","Daun Bawang 青葱",0.2,4.5,0.9,0,"Daun Bawang 青葱","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Daun Ketumbar 元茜",0.2,15,3,0,"Daun Ketumbar 元茜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Romain 油麦胆",1.6,6.5,10.4,0,"Romain 油麦胆","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Kang Kung 翁菜",0.3,4,1.2,0,"Kang Kung 翁菜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Salad 生菜",1,10,10,0,"Salad 生菜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Cili Merah 红辣椒",0.2,10,2,0,"Cili Merah 红辣椒","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Halia Tua 老姜",17,16,272,0,"Halia Tua 老姜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Limau Nipis 酸柑",1,7,7,0,"Limau Nipis 酸柑","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Tomato 番茄",1.5,6,9,0,"Tomato 番茄","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Timun 黄瓜",1,3.5,3.5,0,"Timun 黄瓜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Lobak Putih 白萝卜",0.6,5,3,0,"Lobak Putih 白萝卜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Daun Keledek 番薯苗",5,4.5,22.5,0,"Daun Keledek 番薯苗","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Daun Kari 咖喱叶",0.1,15,1.5,0,"Daun Kari 咖喱叶","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Daun Selasih 九层塔",0.1,12,1.2,0,"Daun Selasih 九层塔","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Ubi Kentang 马铃薯",2,9,18,0,"马铃薯 Potato","Box"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Taugeh 芽菜",0.7,3.5,2.45,0,"Taugeh 芽菜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Tau Foo Jepun 日本豆腐",45,0.7,31.5,0,"Tau Foo Jepun 日本豆腐","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Tau Foo Kotak 盒豆腐",2,1.1,2.2,0,"Tau Foo Kotak 盒豆腐","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Tau Foo Goreng 豆腐卜",2,4.1,8.2,0,"Tau Foo Goreng 豆腐卜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Kobis Bulat 包菜",2,3,6,0,"Kobis Bulat 包菜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Kacang Panjang 豆角",1,7,7,0,"Kacang Panjang 豆角","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Kacang Bendi 羊角豆",0.6,4.5,2.7,0,"Kacang Bendi 羊角豆","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Terong Panjang 茄子(长)",0.6,6,3.6,0,"Terong Panjang 茄子(长)","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Peria 苦瓜",1,8,8,0,"Peria 苦瓜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Petai 臭豆(180g)",0.7,8,5.6,0,"Petai 臭豆","Pkt"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Carrot 金笋（红萝卜）",0.4,3,1.2,0,"Carrot 金笋（红萝卜）","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Cili Api Merah 小红辣椒",1,11,11,0,"Cili Api Merah 小红辣椒","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Nai Pai 乃白菜",1.5,8,12,0,"Nai Pai 乃白菜","Kg"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Telur （B） 鸡蛋",3,15.5,46.5,0,"Telur （B） 鸡蛋","Tray"],
+["(菜)SUNNY KHOR FOOD TRADING SB","Sayur Dragon 青龙菜",12,3,36,0,"Sayur Dragon 青龙菜","Ikat"],
+["(鸡)GRAB FRESH TRADING SB","菜园鸡 (Steamed Herb Chicken)Cone Fed Chicken",7.5,22.5,168.75,0,"Cond Fed Chicken 菜园鸡","Kg"],
+["(猪)GRAND HARVEST FROZEN SB","猪手/猪脚 Pork Leg",5,15,75,0,"Pork Leg 猪脚/猪手","Kg"],
+["(猪)GRAND HARVEST FROZEN SB","无皮五花肉 Pork Belly (No Skin）",6,22,132,0,"Pork Belly (No Skin) 无皮五花肉","Kg"],
+["(猪)GRAND HARVEST FROZEN SB","后腿肉 （咕佬肉）Pork Whole Leg",5,19,95,0,"Pork Whole Leg 后腿肉/咕老肉","Kg"],
+["(猪)GRAND HARVEST FROZEN SB","肉碎 Minced Pork",1,19,19,0,"Minced Pork 肉碎","Kg"],
+["(松)LC FROZEN SB","松鱼头 Big Head Carp",4.5,12.1,54.45,0,"Big Head Carp 松鱼头","Kg"],
+["(松)LC FROZEN SB","红非洲 Red Tilapia",0.7,20.2,14.14,0,"Red Tilapia 红非洲","Kg"],
+["(松)LC FROZEN SB","大头虾 Scampi U5",13,78,1014,0,"Scampi U5 大头虾","Pkt"],
+["(马友啦啦苏东)","马友鱼 Threadfin（Mayou）@ 28/Kg",4,28,112,0,"Threadfin 马友鱼","Kg"],
+["(马友啦啦苏东)","苏东 4/6 Sotong（No Skin）@ 27 / Pkt",16,27,432,0,"Sotong 4/6 苏东","Pkt"],
+["(龙虎斑) DRAGON TASTE SEAFOOD WHOL","龙虎斑头 Dragon / Tiger Grouper Head",10.26,30,307.8,0,"Tiger Grouper Head 龙虎斑头","Kg"],
+["(龙虎斑) DRAGON TASTE SEAFOOD WHOL","龙虎斑鱼(整条) Dragon / Tiger Grouper",4,78,312,0,"Tiger Grouper 龙虎斑（整条）","Kg"],
+["(龙虎斑) DRAGON TASTE SEAFOOD WHOL","Asari Claim (金香啦啦)",16,5,80,0,"Asari Lala 金香啦啦","Pkt"],
+["(食油鸭沙白)","沙白 Lala",8,10,80,0,"Lala 沙白","Kg"],
+["(松)LC FROZEN SB","老虎虾 Tiger Prawn",3.5,43,150.5,0,"Tiger Prawn 老虎虾","Kg"],
+["(中央)TCY OKR SB","Peanut 花生",1,16,16,0,"Peanut 花生","Kg"],
+["(中央)TCY OKR SB","保鲜膜 Cling Wrap",1,39.8,39.8,0,"保鲜膜 Cling Wrap","Roll"],
+["(中央)TCY OKR SB","Cooking Rice Wine 兴兴发花雕酒",3,59.2,177.6,0,"Cooking Rice Wine 兴兴发花雕酒","640ml x 12btl /Ctn"],
+["(中央)TCY OKR SB","Beancurd Preserved 大石腐乳(南乳）",14,3.5,49,0,"Beancurd Preserved 大石腐乳","320g x 36 Btl / Ctn"],
+["(中央)TCY OKR SB","Santan (Kara)椰浆",8,16.1666666666667,129.33,0,"Santan (Kara)椰浆","1L x 12Btl /Ctn"],
+["(中央)TCY OKR SB","Chili Bean Sauce 辣豆瓣酱",1,19,19,0,"Chili Bean Sauce 辣豆瓣酱","1Kg / Btl"],
+["(中央)TCY OKR SB","Desaus Chili Sauce 辣椒酱",15,6,90,0,"Desaus Chili Sauce 辣椒酱","1Kg x 12Pkt / Ctn"],
+["(中央)TCY OKR SB","Maggie Tomato Sauce 美极番茄酱",1,6,6,0,"MAGGIE Tomato Sause 美极番茄酱","1.5Kg x 12Pkt /Ctn"],
+["(中央)TCY OKR SB","Thai Chili Sos 妈巴侬牌泰国点鸡酱",3,49,147,0,"Thai Chili Sos 妈巴侬牌泰国点鸡酱","5kg / 3Btl Ctn"],
+["(中央)TCY OKR SB","Ajinamoto Monosodium 味精",23,14,322,0,"Ajinamoto Monosodium 味精","1Kg x 20Pkt / Ctn"],
+["(中央)TCY OKR SB","Salt （Green） 双燕幼盐",13,0.708333333333333,9.21,0,"Salt （Green） 双燕幼盐","450g x 12Pkt x 5 /Doz"],
+["(中央)TCY OKR SB","Tapioca Starch (ABC) 木薯淀粉",2,38.4,76.8,0,"Tapioca Starch (ABC) 木薯淀粉","1Kg x 10Pkt / Ctn"],
+["(中央)TCY OKR SB","MAGGIE Chicken Stock 美极鸡精粉",2,18.6,37.2,0,"MAGGIE Chicken Stock 美极鸡精粉","1Kg x 8Pkt /Ctn"],
+["(中央)TCY OKR SB","White Pepper Powder 鹰牌白胡椒粉",4,12.6,50.4,0,"White Pepper Powder 鹰牌白胡椒粉","500g x 30Pkt / Ctn"],
+["(中央)TCY OKR SB","Tepung Curry (Sotong Goreng) 时钟牌英国咖喱粉",7,7.1,49.7,0,"Tepung Curry Sotong Goreng 时钟牌英国咖喱粉","113g x 36Btl /Ctn"],
+["(中央)TCY OKR SB","Dong Gui (Soup) 当归片(A) (青袋子)",0.6,160,96,0,"Dong Gui (Soup) 当归片(A) (青袋子)","1Kg/ 35/ctn"],
+["(中央)TCY OKR SB","Red Dates 红枣",0.8,13,10.4,0,"Red Dates 红枣","1Kg x 10Pkt / Ctn"],
+["(中央)TCY OKR SB","Wolfberry(s) 枸杞（包）",2,19.8,39.6,0,"Wolfberry(s) 枸杞（包）","500g x 40Pkt / Ctn"],
+["(中央)TCY OKR SB","Polygonatum Odoratum 玉竹",1,55,55,0,"Polygonatum Odoratum 玉竹","1Kg x 10Pkt / Ctn"],
+["(中央)TCY OKR SB","Udang Kering 虾米仔",4,157,628,0,"Udang Kering 虾米仔","10Kg / Ctn"],
+["(中央)TCY OKR SB","Mergui Dried Fish 丹佬咸鱼（盒）",2,28.9,57.8,0,"Mergui Dried Fish 丹佬咸鱼（盒）","454g x 40 Box / Ctn"],
+["(中央)TCY OKR SB","Ikan Masin Minyak 油浸马鲛咸鱼",22,16.8333333333333,370.33,0,"Ikan Masin Minyak 油浸马鲛咸鱼","600g x 12Btl / Ctn"],
+["(中央)TCY OKR SB","Century Egg 皮蛋",0.7167,54,38.7,0,"Century Egg 皮蛋","60's / Ctn"]   /* Excel 写 43＝43 粒（业主确认），换成箱：43÷60 */,
+["(中央)TCY OKR SB","Salted Egg 咸蛋",5,54,270,0,"Salted Egg 咸蛋","50's / Ctn"],
+["(中央)TCY OKR SB","Jasmine Siam Special 5 Rice (Green) 白米",10,39,390,0,"Jasmine Siam Special 5 Rice (Green) 白米","10Kg /Pkt"],
+["(中央)TCY OKR SB","FIsh Mince 鱼胶",5,18,90,0,"FIsh Mince 鱼胶","1Kg / Pkt"],
+["(中央)TCY OKR SB","Taiwanese Chicken 三杯鸡",6,21,126,0,"Taiwanese Chicken 三杯鸡","1Kg / Pkt"],
+["(中央)TCY OKR SB","Lobak 肉卷",8,5.5,44,0,"Lobak 肉卷","5Pcs / Ctn"],
+["(中央)TCY OKR SB","Minced Pork冬菜猪肉",5,48,240,0,"Minced Pork冬菜猪肉","1Kg / Pkt"],
+["(中央)TCY OKR SB","Curry Pork Ribs 咖喱排骨",7,32,224,0,"Curry Pork Ribs 咖喱排骨","1Kg / Pkt"],
+["(中央)TCY OKR SB","Black Bean Pork Ribs 豉汁排骨",1,70,70,0,"Black Bean Pork Ribs 豉汁排骨","2Kg / Pkt"],
+["(中央)TCY OKR SB","Chicke Marinade 炸鸡粉",3,6,18,0,"Chicke Marinade 炸鸡粉","Pkt"],
+["(中央)TCY OKR SB","Pork Marinade炸肉粉",6,7,42,0,"Pork Marinade炸肉粉","Pkt"],
+["(中央)TCY OKR SB","Duck Marinade 腌鸭粉",6,16,96,0,"Duck Marinade 腌鸭粉","Pkt"],
+["(中央)TCY OKR SB","Fish Sauce 鱼汁",2,8,16,0,"Fish Sauce 鱼汁","Pkt"],
+["(中央)TCY OKR SB","Duck Sauce 酸梅鸭酱",13,35.8,465.4,0,"Duck Sauce 酸梅鸭酱","Btl"],
+["(中央)TCY OKR SB","Taiwanese Sauce 三杯鸡酱",7,18.25,127.75,0,"Taiwanese Sauce 三杯鸡酱","1Kg /Pkt"],
+["(中央)TCY OKR SB","Stewed Sauce",2,18,36,0,"Stewed Sauce 卤猪脚酱","Pkt"],
+["(中央)TCY OKR SB","Belacan Sauce 马来栈酱",2,25,50,0,"Belacan Sauce 马来栈酱","1Kg /Pkt"],
+["(中央)TCY OKR SB","Nyonya Sauce 娘惹酱",10,23,230,0,"Nyonya Sauce 娘惹酱","1Kg /Pkt"],
+["(中央)TCY OKR SB","Curry Sauce 咖喱酱",2,9.6,19.2,0,"Curry Sauce 咖喱酱","1Kg /Pkt"],
+["(中央)TCY OKR SB","Kam Heong Sauce 金香酱",0.3,26.9,8.07,0,"Kam Heong Sauce 金香酱","1Kg /Pkt"],
+["(中央)TCY OKR SB","Sweet & Sour Sauce 咕佬肉酱",6,6.5,39,0,"Sweet & Sour Sauce 咕佬肉酱","1Kg /Pkt"],
+["(中央)TCY OKR SB","Spicy Bean Sauce 辣酱蒸酱",5,18,90,0,"Spicy Bean Sauce 辣酱蒸酱","1Kg /Pkt"],
+["(中央)TCY OKR SB","Black Bean Sauce 面豉豆豉酱",2,11,22,0,"Black Bean SOS 炒鱼头酱","1Kg /Pkt"],
+["(中央)TCY OKR SB","Sayur Masin Hancur 菜脯（咸）",1.2,7,8.4,0,"Sayur Masin Hancur 菜脯（咸）","3Kg / 6Pkt"],
+["(中央)TCY OKR SB","Sayur Manis Hancur 菜脯（甜）",1.2,7,8.4,0,"Sayur Manis Hancur 菜脯（甜）","3Kg / 5Pkt"],
+["(中央)TCY OKR SB","麦芽糖 Maltose",1,5,5,0,"麦芽糖 Maltose","350g x 24Pkt /Ctn"],
+["(中央)TCY OKR SB","Dry Chili 辣椒干",1.5,16,24,0,"Dry Chili 辣椒干","1Kg / Pkt"],
+["(中央)TCY OKR SB","Onion 大葱",18,24.5,441,0,"Onion 大葱","9Kg +- / Pkt"],
+["(中央)TCY OKR SB","Shallot 葱头仔",4,16.5,66,0,"Shallot 葱头仔","4Kg +- / Pkt"],
+["(中央)TCY OKR SB","Garlic 蒜米",12,56,672,0,"Garlic 蒜米","8Kg / 9Kg +-"],
+["(中央)TCY OKR SB","Winfuel Thermogel 胶状燃料",27,6.8,183.6,0,"Winfuel Thermogel 胶状燃料","1L / 24Btl / Ctn"],
+["(中央)TCY OKR SB","Coarse Grain Sugar 粗白砂糖",5,2.85,14.25,0,"Coarse Grain Sugar 粗白砂糖","1Kg x 24Pkt /Ctn"],
+["(酱油）LAI YUAN SAUCE","黄盖酱油（蒸鱼） Yellow Soy (4Kg)",13,25,325,0,"Yellow Cap Soy (黄盖)普通酱油","Btl"],
+["(酱油）LAI YUAN SAUCE","青盖酱油（普通酱油）Green Soy(6Kg)",4,12,48,0,"Green Cap Soy (青盖)普通酱油","Btl"],
+["(酱油）LAI YUAN SAUCE","蚝油 Oyster Sauce （5.8Kg)",3,23,69,0,"Oyster Sauce 蚝油","Btl"],
+["(酱油）LAI YUAN SAUCE","White Vinegar 白醋",3,9,27,0,"White Vineger 白醋","Btl"],
+["(酱油）LAI YUAN SAUCE","黑酱油 Black Sauce A1",4,30,120,0,"Black Soy Sauce 黑酱油","Btl"],
+["(食油鸭沙白)","食油 Cooking Oil @ 17Kg /Btl",2,95,190,0,"Cooking Oil 食油","17Kg /Bdl"],
+["(啤酒) MHML TRADING SB","老虎 Tiger （640ml x 12 / ctn）",49,15.9166666666667,779.92,0,"Tiger 老虎","640ml x 12 /Ctn"],
+["(啤酒) MHML TRADING SB","黑狗 Guinness（640ml x 12 / ctn）",15,17.6666666666667,265,0,"Guinness 黑狗","640ml x 12 /Ctn"],
+["(杯装凉水)SAN XIN","竹蔗马蹄 Sugarcane",69,2.4,165.6,0,"Sugarcane 竹蔗马蹄","Btl"],
+["(杯装凉水)SAN XIN","洋参菊花 Chrysanthemum",77,2.4,184.8,0,"Chrysanthemum 洋参菊花","Btl"],
+["(杯装凉水)SAN XIN","爱玉冰 Aiyu",42,2.6,109.2,0,"Aiyu 爱玉冰","Btl"],
+["(凉水汽水冰块)","北紫草 Leong Shui （35pkt/ bdl）",6,9.76514285714286,58.59,0,"Leong Shui 北紫草","35Pkt /Bdl"],
+["(凉水汽水冰块)","100 Plus",16,1.5,24,0,"100 Plus","28 Tin /Ctn"],
+["(凉水汽水冰块)","Coca Cola",41,1.7,69.7,0,"Coke","24 Tin /Ctn"],
+["(茶）Tea","香片 Jasmine Tea",150,0.45,67.5,0,"Jasmine 香片","100Nos / Box"],
+["(茶）Tea","普洱 Pu ’Er",4,45,180,0,"Pu ‘Er 普洱","Pkt"],
+["(茶）Tea","铁观音 Tie Guan Yin",250,0.45,112.5,0,"Tie Guan Yin 铁观音","100Nos / Box"],
+["(茶）Tea","茶王 Tea King",200,0.66,132,0,"Tea King 茶王","100Nos / Box"],
+["(茶）Tea","菊花 Chrysanthemum",2,78,156,0,"Chrysanthemum 菊花","Pkt"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G","GAS",16,24.5,392,1,"Tong Gas 煤气","Tong"],
+["Paper Roll","Themarl Roll 收据卷纸",50,1.7,85,1,"Themarl Roll 收据卷纸","10Roll x 10Pkt / Ctn"],
+["Paper Roll","Printer Roll CC card 刷卡机收据卷纸",94,1.1,103.4,1,"Themarl Roll CC 刷卡机收据卷纸","10Roll x 20Pkt / Ctn"],
+["(包装) Packaging","NLT - 12 x 13 GG EPI Degradable Singlet Bag (180pkt)",5,1.4,7,0,"NLT - 12 x 13 GG EPI Degradable Singlet Bag (180pkt)","10Pkt / Bdl"],
+["(包装) Packaging","NLT - 15 x 16 GG EPI Degradable Singlet Bag (120pkt)",3,2.6,7.8,0,"NLT - 15 x 16 GG EPI Degradable Singlet Bag (120pkt)","10Pkt / Bdl"],
+["(包装) Packaging","E & C - 40GG - 17 x 20A Singlet Bag (100pkt)",11,3.7,40.7,0,"E & C - 40GG - 17 x 20A Singlet Bag (100pkt)","10Pkt / Bdl"],
+["(包装) Packaging","18 x 22 (Y) Plastic (40pkt)",4,4.6,18.4,0,"18 x 22 (Y）Plastic (40pkt)","10Pkt / Bdl"],
+["(包装) Packaging","KL - HD 6 x 9 1Kg (30pkt) 凉水打包袋（中）",3,8.8,26.4,0,"KL - HD 6 x 9 1Kg (30pkt) 凉水打包袋（中）","10Pkt / Bdl"],
+["(包装) Packaging","HM 3 x 5 300g KM 酱料打包袋 （小）",3,4,12,0,"HM 3 x 5 300g KM 酱料打包袋 （小）","10Pkt / Bdl"],
+["(包装) Packaging","HD 8 x 12 Plastic Bag 打包袋（大）",1,9.2,9.2,0,"HD 8 x 12 Plastic Bag 打包袋（大）","10Pkt / Bdl"],
+["(包装) Packaging","18 x 18 700g 塑料纸 (Plastic Sheet)",2,6.7,13.4,0,"18 x 18 700g KM （Plastic Sheet） 打包用塑料纸","10Pkt / Bdl"],
+["(包装) Packaging","Lunch Box 饭盒（小）",7,19.6,137.2,0,"NLT - PP Lunch Box (100pcs)（Small） 饭打包盒(小）","Pkt"],
+["(包装) Packaging","FT-FC 1000ML Container 饭盒（大）",1,17.6,17.6,0,"FT-FC 1000ML Rectangular Container 饭打包盒(大）","Pkt"],
+["(包装) Packaging","5.0mm Chopstick (Take Away) 打包用筷子",5,1.7,8.5,0,"5.0mm Chopstick (Take Away) 打包用筷子","Pkt"],
+["(包装) Packaging","Chinese Spoon (Take Away ) 打包用汤匙",7,1.4,9.8,0,"Chinese Spoon (Take Away ) 打包用汤匙","30Pkt / Box"],
+["(包装) Packaging","E & C - 70 x 70' Table Cloth (Red) 一次性桌布",70,6.8,476,0,"E & C - 70 x 70' Table Cloth (Red) 一次性桌布","10Pcs /Pkt"],
+["(包装) Packaging","Straw 吸管",10,4.5,45,0,"Straw 吸管","Pkt"],
+["(包装) Packaging","FT - FC 1000ML Rectanglular Container (50PCS) 一块钱打包盒",5,17.6,88,0,"FT - FC 1000ML Rectanglular Container (50PCS) 一块钱打包盒","50Pcs x 5Pkt /Ctn"],
+["(包装) Packaging","NLT -FCC 3000 Round Container & Lid (90pcs) 三块钱打包盒",1,47.5,47.5,0,"NLT -FCC 3000 Round Container & Lid (90pcs) 三块钱打包盒","45Pcs x 2Pkt / Ctn"],
+["(包装) Packaging","Rubber Band (1kg) 塑胶圈",0.5,15.5,7.75,0,"E & C Rubber Band(1kg) 塑胶圈","Pkt"],
+["(包装) Packaging","Toothpick 牙签",1,8,8,0,"Toothpick 牙签","Box"],
+["(包装) Packaging","O.Kuat Thin String 打包塑料绳",1,4,4,0,"O.Kuat Thin String 打包饮料用绳子","Pkt"],
+["(包装) Packaging","Garbage Bag 垃圾袋",17,15,255,0,"Grabbage Bag 垃圾袋","10Pcs / Pkt"],
+["(包装) Packaging","Plastic Sauce Plate 一次性酱料碟",0.5,3.8,1.9,0,"Plastic Sauce Plate 一次性酱料碟","Pkt"],
+["(包装) Packaging","Individual Straw",10,6.5,65,0,"Individul Starw","Pkt"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G","洗碗水 Dishwash",15,23,345,1,"Dishwash 洗碗水","9Kg / Btl"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G","漂白水 Bleach",0.5,15,7.5,1,"Bleach 漂白水","10Kg / Btl"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G","洗手液 Handwash",1,32,32,1,"Handwash 洗手液","5Kg / Btl"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G","抹地水 Floor Cleaner",2,29,58,1,"Floor Cleaner 抹地水","10Kg / Btl"],
+["(洗洁精纸巾煤气) Detergent & Tissue& G","抹桌水 Table Cleaner",1,35,35,1,"Table Cleaner 抹桌水","9Kg / Btl"],
+["Paperall Marketing","Napkin 餐巾纸",386,1,386,0,"Nappkin Tissue 餐巾纸","60Pkt /Ctn"],
+["Paperall Marketing","Jumbo Roll 厕纸",26,4.5,117,1,"Jumbo Roll 厕纸","12Roll / Ctn"]]};
+function pjMeOnce(oid){
+  if(oid!=='b3'||!curUser||!['owner','hrmgr','area'].includes(curUser.role))return false;
+  const b=DB[oid];if(!b||b._pjMe11===1||!Array.isArray(b.items))return false;
+  const M=PJ_ME11.month,date=gridDates('monthend','',M)[0];
+  b.monthEnd=b.monthEnd||[];
+  if(b.monthEnd.some(r=>(r.date||'').slice(0,7)===M)){b._pjMe11=1;try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入月末盘点（PJ 11月）',detail:'11月已经有盘点记录，没有自动导入',old:'',new:''});}catch(e){}return true;}
+  b.gridCat=b.gridCat||{};b.vendors=b.vendors||[];b.meiAlias=b.meiAlias||{};
+  let imax=Math.max(0,...b.items.map(i=>+i.id||0)),vmax=Math.max(0,...b.vendors.map(v=>+v.id||0));const added=[],addedSup=[];
+  const tagOf=s=>{const m=/^[（(]([^）)]+)[）)]/.exec(String(s||'').trim());return m?m[1]:'';};
+  const catn=s=>tagOf(s)||'杂货';
+  const hash=s=>{let h=5381;for(const ch of String(s))h=((h*33)^ch.charCodeAt(0))>>>0;return h.toString(36);};
+  const supOf=nm=>{const vs=b.vendors.map(v=>v.name);if(vs.includes(nm))return nm;const t=tagOf(nm);let hit=t?vs.filter(v=>tagOf(v)===t):[];
+    if(hit.length>1)hit=hit.filter(v=>/gas/i.test(v)).slice(0,1);if(hit.length===1)return hit[0];
+    return vs.find(v=>meiKey(v)===meiKey(nm))||null;};
+  const SUP={};
+  const supFor=nm=>{if(SUP[nm])return SUP[nm];let s=supOf(nm);
+    if(!s){s=nm;b.vendors.push({id:++vmax,name:s,terms:30});addedSup.push(s);}
+    if(!b.gridCat[s]){const md0=(typeof SUPPLIER_META!=='undefined'&&SUPPLIER_META[nm])||{};
+      b.gridCat[s]=((typeof SUPPLIER_CATALOG!=='undefined'&&SUPPLIER_CATALOG[nm])||[]).filter(n=>!isTotalRowName(n)).map(n=>({cid:'cpj11'+hash(s+'|'+n),name:n,code:(md0[n]&&md0[n].code)||'',uom:(md0[n]&&md0[n].uom)||'',spec:'',price:0}));}
+    return SUP[nm]=s;};
+  const findIn=(cat,name,al)=>{let c=cat.find(x=>x.name===name)||cat.find(x=>meiKey(x.name)===meiKey(name));if(c)return c;
+    const a=b.meiAlias[meiKey(al)];if(a)c=cat.find(x=>x.name===a.name);if(c)return c;
+    const t=_pTok(name);if(!t.cn.size)return null;   // 只认「中文一样、英文有重叠」且只有一个
+    const hit=cat.filter(x=>{const u=_pTok(x.name);return _pSame(t.cn,u.cn)&&(t.en.size===0||u.en.size===0||[...t.en].some(w=>u.en.has(w)));});
+    return hit.length===1?hit[0]:null;};
+  const rowsW=[];
+  PJ_ME11.rows.forEach(([sup0,name,qty,unit,amt,opx,al,uom])=>{
+    const sup=supFor(sup0),cat=b.gridCat[sup];
+    let c=findIn(cat,name,al);
+    if(!c){c={cid:'cpj11'+hash(sup+'|'+name),name,code:'',uom:uom||'',spec:'',price:+unit||0};cat.push(c);added.push(name);}
+    if(!b.items.some(i=>i.name===c.name))b.items.push({id:++imax,name:c.name,unit:c.uom||uom||'unit',buyUnit:c.uom||uom||'unit',conv:1,qty:0,cost:+unit||0,cat:catn(sup),supplier:sup,par:0,yield:100,batches:[],code:c.code||''});
+    rowsW.push([sup,c,qty,unit,amt,opx,al]);});
+  let food=0,op=0;
+  rowsW.forEach(([sup,c,qty,unit,amt,opx,al])=>{
+    let rec=b.monthEnd.find(r=>r.supplier===sup&&r.cid===c.cid&&r.date===date);
+    if(rec){rec.qty=+((+rec.qty||0)+qty).toFixed(4);rec.price=+((+rec.price||0)+amt).toFixed(2);}
+    else{rec={supplier:sup,date,cid:c.cid,item:c.name,code:c.code||'',qty,weight:0,unitPrice:unit,price:amt,note:'',uom:c.uom||'',invoice:''};if(opx)rec.opex=1;b.monthEnd.push(rec);}
+    if(opx)op+=amt;else food+=amt;
+    b.meiAlias[meiKey(al)]={sup,name:c.name};});
+  b._pjMe11=1;   // 全部写完才标记
+  try{(b.audit=b.audit||[]).unshift({date:TODAY+' 00:00',user:'系统',roleKey:'',act:'导入月末盘点（PJ 11月，业主发来的 Excel）',detail:`${PJ_ME11.rows.length} 项：食材库存 ${food.toFixed(2)}，开销品 ${op.toFixed(2)}（算运营开销）`+(added.length?`；新增品项：${added.join('、')}`:'')+(addedSup.length?`；新增供应商：${addedSup.join('、')}`:''),old:'',new:''});}catch(e){}
   return true;
 }
 /* mk249–251：PAPA（b2）2026 年 11 月进货单——业主发来的 Excel（11月 PAPA 进货记录）整理好，一次性写进「进货单」。
@@ -4787,7 +4987,7 @@ async function loadDB(){
   const [res,ckCh,xrOk,piiRes]=await Promise.all([Promise.all(mine.map(o=>attachPayroll(o.id).catch(()=>false))),loadCkOrder().catch(()=>false),loadXreqs().catch(()=>false),Promise.all(mine.map(o=>attachPii(o.id).catch(()=>false).then(async r=>{const r2=await attachFin(o.id).catch(()=>false);return r||r2;})))]);
   await pOrders;
   mine.forEach((o,i)=>{if(res[i]||piiRes[i])dirty.add(o.id);});
-  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id),m5=papaFixOnce(o.id),m6=papaUndoOnce(o.id),m7=papaLalaOnce(o.id);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}if(papaMeOnce(o.id))dirty.add(o.id);if(papaMeFixOnce(o.id))dirty.add(o.id);if(papaPurOnce(o.id))dirty.add(o.id);if(okrPurOnce(o.id))dirty.add(o.id);if(supMergeOnce(o.id))dirty.add(o.id);if(meDedupe(DB[o.id]))dirty.add(o.id);}catch(e){}});
+  mine.forEach(o=>{try{const m1=dishMergeOnce(o.id),m2=dishMerge2Once(o.id),m3=dishMerge3Once(o.id),m4=dishMerge4Once(o.id),m5=papaFixOnce(o.id),m6=papaUndoOnce(o.id),m7=papaLalaOnce(o.id);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[o.id].dishCosts);dirty.add(o.id);}if(papaMeOnce(o.id))dirty.add(o.id);if(papaMeFixOnce(o.id))dirty.add(o.id);if(papaPurOnce(o.id))dirty.add(o.id);if(okrPurOnce(o.id))dirty.add(o.id);if(supMergeOnce(o.id))dirty.add(o.id);if(pjMeOnce(o.id))dirty.add(o.id);if(meDedupe(DB[o.id]))dirty.add(o.id);}catch(e){}});
   if(ckCh)dirty.add('ck');
   if(xrOk){mine.forEach(o=>{if(applyApprovedFor(o.id))dirty.add(o.id);});}
   for(const id of dirty){try{await save(id);}catch(e){}}
@@ -4835,7 +5035,7 @@ async function reloadOutlet(oid,force){
   const q=_cloudWrites['erpv2:'+oid];if(q&&(q.running||q.pending!=null))return false;   // 有没存完的改动：别拿旧的盖掉它
   if(!force&&_reloadAt[oid]&&Date.now()-_reloadAt[oid]<20000)return false;
   try{const r=await Store.get('erpv2:'+oid);if(r){const sg=_sigOf(r.value);const same=_rawSig[oid]===sg;
-    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid),m5=papaFixOnce(oid),m6=papaUndoOnce(oid),m7=papaLalaOnce(oid);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[oid].dishCosts);ch=true;}}if(papaMeOnce(oid))ch=true;if(papaMeFixOnce(oid))ch=true;if(papaPurOnce(oid))ch=true;if(okrPurOnce(oid))ch=true;if(supMergeOnce(oid))ch=true;if(meDedupe(DB[oid]))ch=true;if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
+    if(!same||!DB[oid]){DB[oid]=JSON.parse(r.value);let ch=await attachPayroll(oid);if(await attachPii(oid))ch=true;if(await attachFin(oid))ch=true;{const m1=dishMergeOnce(oid),m2=dishMerge2Once(oid),m3=dishMerge3Once(oid),m4=dishMerge4Once(oid),m5=papaFixOnce(oid),m6=papaUndoOnce(oid),m7=papaLalaOnce(oid);if(m1||m2||m3||m4||m5||m6||m7){dishSortAll(DB[oid].dishCosts);ch=true;}}if(papaMeOnce(oid))ch=true;if(papaMeFixOnce(oid))ch=true;if(papaPurOnce(oid))ch=true;if(okrPurOnce(oid))ch=true;if(supMergeOnce(oid))ch=true;if(pjMeOnce(oid))ch=true;if(meDedupe(DB[oid]))ch=true;if(applyApprovedFor(oid))ch=true;if(purgeDemoOpex(DB[oid]))ch=true;if(purgeTotalItems(DB[oid]))ch=true;if(ch)await save(oid);_aggCache=null;}
     _rawSig[oid]=sg;_reloadAt[oid]=Date.now();return !same;}}catch(e){}
   return false;
 }
