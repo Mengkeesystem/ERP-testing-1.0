@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk266";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk267";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -7265,9 +7265,11 @@ function dashCostAggHTML(){
   const mx=Math.max(1,fc.open+fc.pur,fc.raw,fc.close);
   const bars=rows.map(([l,v,c,sg])=>`<div class="cc-row stk"><span class="cc-l">${sg} ${l}</span><span class="cc-bar"><i style="width:${Math.max(v>0?2:0,v/mx*100).toFixed(1)}%;background:${c}"></i></span><b class="cc-v">${money(v)}</b></div>`).join('');
   const pc=(x)=>x.netM>0&&x.fc.actual>0?(x.fc.actual/x.netM*100).toFixed(1)+'%':'—';
-  const tbl=`<div class="card tbl" style="margin-top:12px;overflow:auto;"><table class="t gtbl" style="min-width:640px;font-size:12.5px;"><thead><tr><th>${zh?'分店':'Branch'}</th><th style="text-align:right">${zh?'月初库存':'Open'}</th><th style="text-align:right">${zh?'本月进货':'Purch.'}</th><th style="text-align:right">${zh?'月末库存':'Close'}</th><th style="text-align:right">${zh?'实际食材成本':'Food cost'}</th><th style="text-align:right">${zh?'净营业额':'Net sales'}</th><th style="text-align:right">${zh?'成本率':'Food %'}</th></tr></thead><tbody>
+  const tbl0=`<div class="card tbl" style="margin-top:12px;overflow:auto;"><table class="t gtbl" style="min-width:640px;font-size:12.5px;"><thead><tr><th>${zh?'分店':'Branch'}</th><th style="text-align:right">${zh?'月初库存':'Open'}</th><th style="text-align:right">${zh?'本月进货':'Purch.'}</th><th style="text-align:right">${zh?'月末库存':'Close'}</th><th style="text-align:right">${zh?'实际食材成本':'Food cost'}</th><th style="text-align:right">${zh?'净营业额':'Net sales'}</th><th style="text-align:right">${zh?'成本率':'Food %'}</th></tr></thead><tbody>
     ${A.rows.map(x=>`<tr style="cursor:pointer" onclick="switchOutlet('${x.id}')"><td>${x.name}</td><td style="text-align:right">${money(x.fc.open)}</td><td style="text-align:right">${money(x.fc.pur)}</td><td style="text-align:right">${money(x.fc.close)}</td><td style="text-align:right">${money(x.fc.actual)}</td><td style="text-align:right">${money(x.netM)}</td><td style="text-align:right">${pc(x)}</td></tr>`).join('')}
     <tr style="font-weight:700"><td>${zh?'合计':'Total'}</td><td style="text-align:right">${money(fc.open)}</td><td style="text-align:right">${money(fc.pur)}</td><td style="text-align:right">${money(fc.close)}</td><td style="text-align:right">${money(cogs)}</td><td style="text-align:right">${money(netM)}</td><td style="text-align:right">${netM>0&&cogs>0?pct.toFixed(1)+'%':'—'}</td></tr></tbody></table></div>`;
+  if(window._aggTblOpen==null)window._aggTblOpen=window.innerWidth>760;   // 电脑默认打开，手机默认收起；自己点过就记住（本次打开 App 有效）
+  const tbl=`<details class="aggtbl" style="margin-top:12px;" ${window._aggTblOpen?'open':''} ontoggle="window._aggTblOpen=this.open"><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:6px 2px;">${zh?`各分店明细（${A.rows.length} 间）`:'By branch'} <span class="mini" style="font-weight:400;">${zh?'· 合计 实际食材成本 '+money(cogs)+' · 净营业额 '+money(netM):''}</span></summary>${tbl0}</details>`;
   return `<div class="fb" style="margin-top:6px;"><h2 class="h" style="margin:0;">${zh?"食材成本":"Food Cost"} <span class="tag">${monthLabel2(costMonth)}</span> <span class="tag">${zh?'全部分店加总':'All branches'}</span></h2></div>
     <div class="card" style="padding:16px;margin:8px 0 12px;">
       <div class="cc-wrap"><div class="cc-g">${gauge}<div class="mini" style="text-align:center;">${zh?`目标 <b>${T}%</b>（各店目标按营业额加权）`:`Target ${T}%`}</div><div class="mini" style="text-align:center;margin-top:2px;color:${col};font-weight:700;">${stt==='none'?'':stt==='ok'?(zh?`达标（比目标低 ${(T-pct).toFixed(1)}%）`:'On target'):(zh?`比目标高 ${(pct-T).toFixed(1)}%`:`${(pct-T).toFixed(1)}% over`)}</div></div><div class="cc-b">${bars}<div class="mini" style="margin-top:8px;">${zh?`净营业额 ${money(netM)}（${A.nRev}/${A.rows.length} 间店有营业额）· 实际食材成本 ÷ 净营业额 = 成本率`:`Net sales ${money(netM)}`}</div></div></div>
@@ -12713,12 +12715,16 @@ async function invBulkDel(){
   try{auditLog('批量删除库存品项',`${invSupplier} ${L.length} 项：`+L.map(i=>i.name).slice(0,10).join('、'));}catch(e){}await save();closeM();render();
 }
 
+/* mk267：记住「上一次看的分店 + 页面」（每台设备、每个账号各自记在 localStorage.erpLastView），下次打开/刷新回到同一个地方，不再每次都是 OKR 的利润大盘。 */
+function lastViewSave(){try{if(!curUser||!curUser.email||isPreviewing())return;localStorage.setItem('erpLastView',JSON.stringify({u:String(curUser.email).toLowerCase(),o:curOutlet,p:curPage}));}catch(e){}}
+function lastViewGet(){try{const v=JSON.parse(localStorage.getItem('erpLastView')||'null');if(v&&curUser&&v.u===String(curUser.email).toLowerCase())return v;}catch(e){}return null;}
 function render(){
   // 流畅度：同一页重画时保持滚动位置（页面、表格内部）；换页才播进场动画
   const _same=(window._lastPg===curPage),_sy=window.scrollY;
   const _sc=_same?[...document.querySelectorAll('#pageHost .gwrap,#pageHost .card.tbl')].map(e=>[e.scrollLeft,e.scrollTop]):[];
   if(!pageAllowed(curPage)){curPage=firstAllowedPage();selSupplier=null;} // 权限收紧后自动落到可访问页
   renderTop();renderSidebar();
+  lastViewSave();
   syncTopH();
   const banner=isAgg()?`<div class="al al-b" style="margin-bottom:10px;"><div class="t">📊 ${LANG==="zh"?"全部分店总和视图（只读）":"All-Branches Aggregate (read-only)"}</div>${LANG==="zh"?"这是 11 间分店数据的合计，仅供总览；要录入或修改请切换到个别分店。":"Totals of all branches. Switch to a branch to edit."}</div>`:'';
   const preview=isPreviewing()?`<div class="al al-a" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div><div class="t">👁 ${LANG==="zh"?"岗位预览模式":"Role Preview"}</div>${LANG==="zh"?`你正在以「${ROLES[curRole].name}」身份查看界面（真实身份：${curUser.name} · 执行董事/管理员）。`:`Previewing as ${ROLES[curRole].en}.`}</div><button class="btn ghost sm" onclick="exitPreview()">↩︎ ${LANG==="zh"?"退出预览":"Exit"}</button></div>`:'';
@@ -13274,10 +13280,12 @@ async function afterAuth(user){
   curUser={email:(wu.email||user.email),name:wu.name||user.email,role:ROLES[wu.role]?wu.role:'staff',outlet:wu.outlet||'b1'};
   curRole=curUser.role;
   curOutlet=ROLES[curRole].ckOnly?'ck':(ROLES[curRole].allBranch?(curOutlet||'b1'):(curUser.outlet||'b1')); // 中央厨房专属锁定 ck；非全分店角色锁定本店
+  const _lv=lastViewGet();   // mk267：全分店角色回到上一次的分店（中央厨房/全部分店的权限由 renderTop 再把关）
+  if(_lv&&ROLES[curRole].allBranch&&_lv.o&&(_lv.o===ALL_ID||OUTLETS.some(o=>o.id===_lv.o)))curOutlet=_lv.o;
   await loadDB();await loadRolePerms();
   document.querySelector('.top').style.display='';
   const sb=document.getElementById('sidebar');if(sb)sb.style.display='';
-  curPage=firstAllowedPage();render();
+  curPage=(_lv&&_lv.p&&_pages[_lv.p]&&pageAllowed(_lv.p))?_lv.p:firstAllowedPage();render();
   try{startOrderPoll();notifyNewOrders(true);enablePushSub();startXferPoll();updateXferBell();}catch(e){}
   setTimeout(expiryAlertCheck,2500);
   markActivity(); // 登录当下重新起算闲置时间，避免登入前累积的闲置时间被算进去
