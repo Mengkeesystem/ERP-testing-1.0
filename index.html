@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk268";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk269";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -7310,6 +7310,91 @@ function dashCostHTML(){
       ${zh?`<details class="hintd" style="margin-top:8px;"><summary>进货和营业额怎么取</summary><div>本月进货留空＝自动取 ${monthLabel2(costMonth)} 的进货单（现在 ${money(autoPur)}），注意自动数会把洗洁精、煤气这类开销也算进去，要的话请手填「本月进货」。月底盘点后填「月末库存」就出真账。营业额：手填了净营业额（NET SALES）就优先用手填的；没填才用导入的 POS 每道菜销量加起来。</div></details>`:''}
     </div>`;
 }
+/* mk269：老板汇报（业主 2026-12-04 给的 WhatsApp 格式 + 加人工成本）——只读，不存任何东西。
+   每间店用它自己的资料算（同利润大盘）：营业额＝净营业额(不含 SST)、食材成本＝实际食材成本（月初＋进货－月末－招待－员工餐）、
+   人工＝运营开销 薪资+加班+EPF/SOCSO/EIS+人头税、包装与清洁耗材＝利润大盘那张卡。资料不齐就写「资料未齐」，绝不估数字。 */
+function bossCollect(m){const keep=costMonth;
+  try{costMonth=m;return eachOutlet(id=>{const ob=OUTLETS.find(o=>o.id===id)||{};const net=calcRevenue()/1.06;const fc=foodCostFor(m);let r={labour:0,supplies:0};try{r=dashRatioData(m);}catch(e){}
+    const miss=[];if(!(net>0))miss.push('营业额');if(!(fc.open>0))miss.push('月初库存');if(!(fc.close>0))miss.push('月末盘点');
+    return {name:String(ob.name||id).replace(/店$/,' 店'),net,close:fc.close,food:fc.actual,foodOk:!miss.length&&fc.actual>0,miss,target:foodTarget(),labour:r.labour||0,supplies:r.supplies||0};});}
+  finally{costMonth=keep;}}
+function bossReportText(m){
+  const pm=prevMonthOf(m),cur=bossCollect(m),prv=bossCollect(pm);const mN=+m.slice(5)+'月',pN=+pm.slice(5)+'月';
+  const R=v=>'RM '+(+v||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});const P=v=>(+v).toFixed(2)+'%';
+  const NUM=['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟'];const no=i=>NUM[i]||((i+1)+'.');
+  const rows=cur.map((c,i)=>Object.assign({},c,{p:prv[i]})).filter(x=>x.net>0||x.p.net>0||x.close>0||x.p.close>0);   // 只列有营业额或有月末盘点的店（没开张/没用系统的店不列）
+  if(!rows.length)return `📊 明记小食馆 ${mN}份汇报\n\n这个月系统里还没有任何分店的营业额/成本资料。`;
+  const fp=x=>x.foodOk?x.food/x.net*100:null,pfp=x=>x.p.foodOk?x.p.food/x.p.net*100:null;
+  const lp=x=>x.net>0&&x.labour>0?x.labour/x.net*100:null,plp=x=>x.p.net>0&&x.p.labour>0?x.p.labour/x.p.net*100:null;
+  const L=[];
+  L.push(`📊 明记小食馆 ${mN}份 Food Cost、人工与利润汇报`);
+  L.push(`（数据来自 ERP 利润大盘；包装与清洁耗材另列在最后）`);L.push('');
+  L.push('🎯 食材成本目标：');rows.forEach(x=>L.push(`${x.name.replace(/ 店$/,'')} — ${x.target}%`));
+  L.push(`👥 人工成本目标：${LABOUR_TARGET[0]}% - ${LABOUR_TARGET[1]}%`);L.push('');
+  /* 1 营业额 */
+  L.push('💰 *1. 营业额 Sales (Without SST)*');
+  rows.forEach(x=>{if(!(x.net>0)){L.push(`_${x.name}：${mN}营业额未填${x.p.net>0?`（${pN} ${R(x.p.net)}）`:''}_`);return;}
+    let s=`${x.name}： *${R(x.net)}*`;if(x.p.net>0){const dv=x.net-x.p.net;s+=` (对比上个月${dv>=0?'增加':'减少'} *${R(Math.abs(dv))} | ${dv>=0?'+':'-'}${P(Math.abs(dv)/x.p.net*100)}* )`;}L.push(s);});
+  const sr=rows.filter(x=>x.net>0),sMiss=rows.filter(x=>!(x.net>0)),sSum=sr.reduce((q,x)=>q+x.net,0);
+  L.push('');L.push(sMiss.length?`👉 _${rows.length}店总计：待 ${sMiss.map(x=>x.name.replace(/ 店$/,'')).join('、')} 资料（${sr.map(x=>x.name.replace(/ 店$/,'')).join(' + ')||'—'} 合计 ${R(sSum)}）_`:`👉 ${rows.length}店总计： *${R(sSum)}*`);
+  L.push('');L.push('');
+  /* 2 食材成本 */
+  L.push(`📉 *2. ${mN} Food Cost（食材成本）*`);
+  rows.forEach((x,i)=>{const c=fp(x),pc=pfp(x);
+    if(c==null){L.push(`_${no(i)} ${x.name}：${mN}资料未齐（缺${x.miss.join('、')||'食材成本'}）${pc!=null?`（${pN} ${R(x.p.food)} | ${P(pc)}）`:''}_`);return;}
+    const d=c-x.target;const st=d<=0?`达标，低于目标 *-${P(-d)}*`:d<=2?`轻微超标 *+${P(d)}*`:`超标 *+${P(d)}*`;
+    L.push(`${no(i)} ${x.name}： *${R(x.food)}* ( *${P(c)}* | ${st} )`);
+    if(pc!=null)L.push(`上个月 RM *${R(x.p.food).slice(3)}* ( *${P(pc)}* )`);});
+  L.push('');
+  /* 3 人工 */
+  L.push(`👥 *3. ${mN} 人工成本 Labour Cost（目标 ${LABOUR_TARGET[0]}% - ${LABOUR_TARGET[1]}%）*`);
+  rows.forEach((x,i)=>{const c=lp(x),pc=plp(x);
+    if(c==null){L.push(`_${no(i)} ${x.name}：${!(x.labour>0)?'人工资料未填（运营开销的薪资总额）':'营业额未填，算不出占比'}${pc!=null?`（${pN} ${R(x.p.labour)} | ${P(pc)}）`:''}_`);return;}
+    const st=c>LABOUR_TARGET[1]?`⚠️ 超标 *+${P(c-LABOUR_TARGET[1])}*`:c<LABOUR_TARGET[0]?`低于 ${LABOUR_TARGET[0]}%`:'✅ 在目标内';
+    L.push(`${no(i)} ${x.name}： *${R(x.labour)}* ( *${P(c)}* | ${st} )`);
+    if(pc!=null)L.push(`上个月 RM *${R(x.p.labour).slice(3)}* ( *${P(pc)}* )`);});
+  const lr=rows.filter(x=>lp(x)!=null);if(lr.length>1){const a=lr.reduce((q,x)=>q+x.labour,0),b=lr.reduce((q,x)=>q+x.net,0);L.push(`👉 ${lr.length}店人工合计： *${R(a)}* ( *${P(a/b*100)}* )${lr.length<rows.length?' _（未含 '+rows.filter(x=>lp(x)==null).map(x=>x.name.replace(/ 店$/,'')).join('、')+'）_':''}`);}
+  L.push('');
+  /* 4 利润流失/盈余 */
+  L.push('⚠️ *4. 单月食材利润流失/盈余（对比各自目标）*');
+  let tot=0,nOk=0;
+  rows.forEach((x,i)=>{const c=fp(x);if(c==null){L.push(`_${i+1}. ${x.name}（${x.target}%）：待资料_`);return;}
+    const tg=x.net*x.target/100,g=tg-x.food;tot+=g;nOk++;
+    L.push(g<0?`${i+1}. ${x.name} *（${x.target}%）* ： *- ${R(-g)}* (计算方式：实际成本 ${R(x.food)} - 目标成本 ${R(tg)})`
+              :`${i+1}. ${x.name} *（${x.target}%）* ： *+ ${R(g)}* (目标成本 ${R(tg)} - 实际成本 ${R(x.food)})`);});
+  if(nOk){const no2=rows.filter(x=>fp(x)==null);L.push(`👉 ${nOk}店单月合计： *${tot<0?'- ':'+ '}${R(Math.abs(tot))}*${no2.length?' _（未含 '+no2.map(x=>x.name.replace(/ 店$/,'')).join('、')+'）_':''}`);}
+  L.push('');
+  /* 5 成绩与行动 */
+  L.push(`🚀 【${mN}成绩与行动】`);
+  rows.forEach((x,i)=>{const c=fp(x),pc=pfp(x),l=lp(x);
+    if(c==null){L.push(`_${no(i)} ${x.name}：待资料_`);return;}
+    let s;if(pc!=null&&Math.abs(c-pc)>=0.01){const dn=c<pc;s=`${no(i)} ${x.name}：*从 ${P(pc)} ${dn?'降到':'升到'} ${P(c)}*`+(c>x.target?`，离 ${x.target}% 还差 ${P(c-x.target)}`:'，已达标');
+      L.push(s);L.push(`➜ 按${mN}营业额算，比${pN}的成本率${dn?'省下':'多花'}约 *${R(Math.abs(pc-c)/100*x.net)}*`);}
+    else{L.push(`${no(i)} ${x.name}：*${P(c)}，${c<=x.target?'达标，维持当前管理':'比目标高 '+P(c-x.target)}*`);}
+    if(c>x.target+2)L.push('➜ 要查：进货价有没有涨、报废/损耗、份量');
+    if(l!=null&&l>LABOUR_TARGET[1])L.push(`➜ 人工 ${P(l)} 超过 ${LABOUR_TARGET[1]}%，要看排班/加班`);});
+  L.push('');
+  /* 附 包装与清洁耗材 */
+  L.push(`📦 附：包装与清洁耗材（目标：${PACK_TARGET[0]}% - ${PACK_TARGET[1]}%）`);
+  rows.forEach((x,i)=>{if(!(x.supplies>0)||!(x.net>0)){L.push(`_${i+1}. ${x.name}：待资料_`);return;}const c=x.supplies/x.net*100;
+    L.push(`${i+1}. ${x.name}：*${R(x.supplies)} (${P(c)})* ${c<=PACK_TARGET[1]?'✅ 达标':'⚠️ 超标 +'+P(c-PACK_TARGET[1])}`);});
+  return L.join('\n');
+}
+let _bossM=null;
+function bossMonths(){const out=[];let m=TODAY.slice(0,7);for(let i=0;i<24&&m>=MONTH_FLOOR;i++){out.push(m);m=prevMonthOf(m);}return out;}
+function canBossReport(){const ok=r=>!!(ROLES[r]&&ROLES[r].allBranch);return ok(curRole)&&(!curUser||ok(curUser.role));}
+function openBossReport(m){if(!canBossReport())return;_bossM=m||_bossM||costMonth;let txt='';try{txt=bossReportText(_bossM);}catch(e){txt='生成失败：'+e.message;}
+  openForm(`<h3>老板汇报</h3>
+  <div class="seg mtabs" style="margin:4px 0 10px;">${bossMonths().map(mm=>`<button class="${mm===_bossM?'active':''}" onclick="openBossReport('${mm}')">${monthLabel2(mm)}</button>`).join('')}</div>
+  <div class="mini" style="margin-bottom:6px;opacity:.8;">数字和利润大盘一样（每间店用自己的资料）。资料不齐的店会写「资料未齐/待资料」，不会估数字。复制后贴到 WhatsApp，*粗体* 和 _斜体_ 会自动变格式。</div>
+  <textarea id="bossTxt" readonly style="width:100%;min-height:46vh;font-size:14px;line-height:1.45;font-family:inherit;">${oEsc(txt)}</textarea>
+  <div class="fb" style="gap:8px;margin-top:10px;flex-wrap:wrap;">
+    <button class="btn" onclick="bossCopy()">复制全部</button>
+    <button class="btn ghost" onclick="window.open('https://wa.me/?text='+encodeURIComponent(document.getElementById('bossTxt').value),'_blank')">发去 WhatsApp</button>
+    <button class="btn ghost" onclick="closeM()">关闭</button></div>`);}
+async function bossCopy(){const t=document.getElementById('bossTxt');if(!t)return;
+  try{await navigator.clipboard.writeText(t.value);}catch(e){t.removeAttribute('readonly');t.select();try{document.execCommand('copy');}catch(e2){}t.setAttribute('readonly','');}
+  alert('已复制，可以贴到 WhatsApp 了');}
 function pgDash(){
   const f=calcFin();const o=outletObj();
   const rangeLabel={day:"日均",week:"每周",month:"每月"};
@@ -7326,6 +7411,7 @@ function pgDash(){
     </div>
   </div>
   <div class="seg mtabs" style="margin:6px 0 12px;">${availMonths().map(mm=>`<button class="${mm===costMonth?'active':''}" onclick="setCostMonth('${mm}')">${monthLabel2(mm)}${monthLocked(mm)?' 🔒':''}</button>`).join('')}</div>
+  ${canBossReport()?`<div style="margin:-4px 0 12px;"><button class="btn sm brand" onclick="openBossReport(costMonth)">生成老板汇报</button></div>`:''}
   <div class="grid g4">
     <div class="kpi"><div class="k">${LANG==="zh"?(hasSST()?"净营业额 (剥离SST)":"净营业额"):"Net Sales"}</div><div class="v sm pos">${money(f.net)}</div>${hasSST()?`<div class="s mini">${LANG==="zh"?"含税":"Incl."} ${money(f.gross)}</div>`:`<div class="s mini">${LANG==="zh"?"这间店不收 SST":"No SST"}</div>`}<div class="mini" style="margin-top:3px;opacity:.8;">${(()=>{if(isAgg()){const A=aggFin();return LANG==="zh"?`各分店加总（${A.nRev}/${A.rows.length} 间店有${monthLabel2(costMonth)}营业额）`:'';}const s=revenueSrc();return LANG==="zh"?(s==='pos'?`来自 POS 导入的${monthLabel2(costMonth)}销量`:s==='manual'?`${monthLabel2(costMonth)}手填的净营业额（导入 POS 销量后会改用 POS）`:`${monthLabel2(costMonth)}还没有营业额（导入 POS 销量，或在下面「食材成本」里手填净营业额）`):'';})()}</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"毛利润":"Gross Profit"}</div><div class="v sm">${money(f.grossProfit)}</div><div class="s mini">${LANG==="zh"?"成本率":"Food%"} ${f.foodPct.toFixed(1)}%</div></div>
