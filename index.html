@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk264";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk265";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -7167,6 +7167,7 @@ function dashDays(){   // 折算用的天数：当月＝到今天为止的天数
   return new Date(+m[1],+m[2],0).getDate();
 }
 function calcFin(){
+  if(isAgg())return Object.assign({},aggFin().f);
   const x=d();const dd=dashDays();const mult=dashRange==="day"?1/dd:dashRange==="week"?7/dd:1;   // 日均/每周＝当月数字按「实际天数」折算（当月＝已过天数；以前固定按 30 天）
   const gross=calcRevenue()*mult;            // ← 由销量×菜价（未来=POS）
   const net=gross/1.06, sst=hasSST()?gross-net:0;       // 剥离 6% SST（不收 SST 的店＝0）
@@ -7206,7 +7207,7 @@ function dashRatioData(m){
   return {net,labour,pack,napkin,gas,clean,paper,consUsed,supplies,cons,lPct:net>0?labour/net*100:null,pPct:net>0?supplies/net*100:null};
 }
 function dashRatioHTML(){
-  const zh=LANG==="zh";if(isAgg())return '';const r=dashRatioData(costMonth);
+  const zh=LANG==="zh";const r=isAgg()?aggFin().ratio:dashRatioData(costMonth);
   const card=(title,pct,band,amt,sub,go)=>{
     const st=pct==null?'none':pct>band[1]?'hi':pct<band[0]?'lo':'ok';
     const col={none:'var(--grey)',hi:'var(--red)',lo:'var(--blue,#2A5FA0)',ok:'var(--green)'}[st];
@@ -7227,7 +7228,55 @@ function dashRatioHTML(){
   </div>
   <div class="mini" style="margin:0 2px 12px;opacity:.8;">${zh?'只是查看占比，不影响任何计算。分母＝本月净营业额（不含 SST）。人工数字来自「运营开销」；包装与清洁耗材＝包装＋餐巾纸＋煤气＋洗碗水·清洁用品（含厕纸）＋复印卷纸，不管记在食材成本还是运营开销，这里只是加起来看（包装和餐巾纸仍算食物成本，煤气/清洁/卷纸/厕纸 12 月起仍算运营开销，只是在这里一起看）。点卡片去运营开销。':''}</div>`;
 }
+/* mk265：「全部分店（总和）」的利润大盘——逐间店用它自己的资料算（月初/月末库存、进货、营业额、开销、招待、员工餐…），再加起来。
+   每间店有改动（save/重读）汇总缓存 _aggCache 就会换新，这里跟着重算，所以分店一改这边就看得到。只读，不存任何东西。中央厨房不算（它的货已经卖给分店，算进来会重复）。 */
+let _aggFinMemo=null;
+function eachOutlet(fn){const keep=curOutlet,kc=_aggCache,out=[];
+  try{branchIds().filter(id=>DB[id]).forEach(id=>{curOutlet=id;out.push(Object.assign({id},fn(id)));});}
+  finally{curOutlet=keep;_aggCache=kc;}return out;}
+function aggFin(){
+  const k=costMonth+'|'+dashRange;if(_aggFinMemo&&_aggFinMemo.k===k&&_aggFinMemo.ref===_aggCache&&_aggCache)return _aggFinMemo.v;
+  const rows=eachOutlet(id=>{const f=calcFin(),fc=foodCostFor(costMonth),cfg=costCfg(costMonth),r=dashRatioData(costMonth);
+    return {name:nm(OUTLETS.find(o=>o.id===id)),f,fc,cfg,autoPur:monthPurchases(),netM:calcRevenue()/1.06,src:revenueSrc(),target:foodTarget(),sst:hasSST(id),ratio:r};});
+  const S=(g)=>rows.reduce((q,x)=>q+(+g(x)||0),0);
+  const F={};['gross','net','sst','cogs','grossProfit','waste','ent','entCost','staffCost','dedApplied','opex','netProfit'].forEach(c=>F[c]=S(x=>x.f[c]));
+  F.foodPct=F.net?F.cogs/F.net*100:0;F.netPct=F.net?F.netProfit/F.net*100:0;
+  const FC={};['raw','pur','open','close','ent','entBase','staff','actual','applied','oldStaffN','oldStaffV'].forEach(c=>FC[c]=S(x=>x.fc[c]));
+  const ents=[...new Set(rows.filter(x=>x.fc.entBase>0).map(x=>x.fc.entPct))];FC.entPct=ents.length===1?ents[0]:null;
+  const netM=S(x=>x.netM),withRev=rows.filter(x=>x.netM>0);
+  const target=withRev.length?withRev.reduce((q,x)=>q+x.target*x.netM,0)/netM:(rows.length?rows.reduce((q,x)=>q+x.target,0)/rows.length:34);   // 目标按营业额加权
+  const R={};['net','labour','pack','napkin','gas','clean','paper','consUsed','supplies'].forEach(c=>R[c]=S(x=>x.ratio[c]));
+  R.lPct=R.net>0?R.labour/R.net*100:null;R.pPct=R.net>0?R.supplies/R.net*100:null;
+  const v={rows,f:F,fc:FC,netM,autoPur:S(x=>x.autoPur),target:+target.toFixed(1),ratio:R,nRev:withRev.length,anySST:rows.some(x=>x.sst&&x.f.sst>0)};
+  _aggFinMemo={k,ref:_aggCache,v};return v;}
+function dashCostAggHTML(){
+  const zh=LANG==="zh";const A=aggFin(),fc=A.fc,netM=A.netM,cogs=fc.actual;const pct=netM>0?cogs/netM*100:0,pctBefore=netM>0?fc.raw/netM*100:0;
+  const T=A.target,stt=foodStatus(pct,T);const col=stt==='none'?'var(--grey)':stt==='ok'?'var(--green)':stt==='warn'?'var(--amber)':'var(--red)';
+  const MAX=50,fr=v=>Math.min(1,Math.max(0,v/MAX));
+  const gauge=`<svg viewBox="0 0 200 118" class="cc-gauge"><path d="${_arc(100,100,78,0,1)}" fill="none" stroke="var(--soft)" stroke-width="16" stroke-linecap="round"/>
+    <path d="${_arc(100,100,78,fr(Math.max(0,T-6)),fr(T))}" fill="none" stroke="var(--green)" stroke-opacity=".28" stroke-width="16"/><path d="${_arc(100,100,78,Math.max(0,fr(T)-.006),fr(T)+.006)}" fill="none" stroke="var(--ink)" stroke-width="22"/>
+    ${pct>0?`<path d="${_arc(100,100,78,0,Math.max(.012,fr(pct)))}" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round"/>`:''}
+    <text x="100" y="86" text-anchor="middle" font-size="30" font-weight="800" fill="var(--ink)">${pct.toFixed(1)}%</text>
+    <text x="100" y="106" text-anchor="middle" font-size="11" fill="var(--grey)">${zh?'食材成本率':'Food cost %'}</text>
+    <text x="14" y="116" font-size="10" fill="var(--grey)">0</text><text x="176" y="116" font-size="10" fill="var(--grey)">${MAX}%</text></svg>`;
+  const rows=[[zh?'月初库存':'Opening',fc.open,'var(--blue)','+'],[zh?'本月进货':'Purchases',fc.pur,'var(--amber)','+'],[zh?'月末库存':'Closing',fc.close,'var(--grey)','−'],[zh?'实耗（用掉的食材）':'Consumed',fc.raw,'var(--ink)','=']];
+  if(fc.ent>0||fc.staff>0)rows.push([zh?`招待食材成本（售价×${fc.entPct!=null?fc.entPct+'%':'各店比例'}）`:'ENT cost',fc.ent,'var(--grey)','−'],[zh?'员工餐成本':'Staff meals',fc.staff,'var(--grey)','−']);
+  rows.push([zh?'实际食材成本':'Food cost',cogs,col,'=']);
+  const mx=Math.max(1,fc.open+fc.pur,fc.raw,fc.close);
+  const bars=rows.map(([l,v,c,sg])=>`<div class="cc-row stk"><span class="cc-l">${sg} ${l}</span><span class="cc-bar"><i style="width:${Math.max(v>0?2:0,v/mx*100).toFixed(1)}%;background:${c}"></i></span><b class="cc-v">${money(v)}</b></div>`).join('');
+  const pc=(x)=>x.netM>0&&x.fc.actual>0?(x.fc.actual/x.netM*100).toFixed(1)+'%':'—';
+  const tbl=`<div class="card tbl" style="margin-top:12px;overflow:auto;"><table class="t gtbl" style="min-width:640px;font-size:12.5px;"><thead><tr><th>${zh?'分店':'Branch'}</th><th style="text-align:right">${zh?'月初库存':'Open'}</th><th style="text-align:right">${zh?'本月进货':'Purch.'}</th><th style="text-align:right">${zh?'月末库存':'Close'}</th><th style="text-align:right">${zh?'实际食材成本':'Food cost'}</th><th style="text-align:right">${zh?'净营业额':'Net sales'}</th><th style="text-align:right">${zh?'成本率':'Food %'}</th></tr></thead><tbody>
+    ${A.rows.map(x=>`<tr style="cursor:pointer" onclick="switchOutlet('${x.id}')"><td>${x.name}</td><td style="text-align:right">${money(x.fc.open)}</td><td style="text-align:right">${money(x.fc.pur)}</td><td style="text-align:right">${money(x.fc.close)}</td><td style="text-align:right">${money(x.fc.actual)}</td><td style="text-align:right">${money(x.netM)}</td><td style="text-align:right">${pc(x)}</td></tr>`).join('')}
+    <tr style="font-weight:700"><td>${zh?'合计':'Total'}</td><td style="text-align:right">${money(fc.open)}</td><td style="text-align:right">${money(fc.pur)}</td><td style="text-align:right">${money(fc.close)}</td><td style="text-align:right">${money(cogs)}</td><td style="text-align:right">${money(netM)}</td><td style="text-align:right">${netM>0&&cogs>0?pct.toFixed(1)+'%':'—'}</td></tr></tbody></table></div>`;
+  return `<div class="fb" style="margin-top:6px;"><h2 class="h" style="margin:0;">${zh?"食材成本":"Food Cost"} <span class="tag">${monthLabel2(costMonth)}</span> <span class="tag">${zh?'全部分店加总':'All branches'}</span></h2></div>
+    <div class="card" style="padding:16px;margin:8px 0 12px;">
+      <div class="cc-wrap"><div class="cc-g">${gauge}<div class="mini" style="text-align:center;">${zh?`目标 <b>${T}%</b>（各店目标按营业额加权）`:`Target ${T}%`}</div><div class="mini" style="text-align:center;margin-top:2px;color:${col};font-weight:700;">${stt==='none'?'':stt==='ok'?(zh?`达标（比目标低 ${(T-pct).toFixed(1)}%）`:'On target'):(zh?`比目标高 ${(pct-T).toFixed(1)}%`:`${(pct-T).toFixed(1)}% over`)}</div></div><div class="cc-b">${bars}<div class="mini" style="margin-top:8px;">${zh?`净营业额 ${money(netM)}（${A.nRev}/${A.rows.length} 间店有营业额）· 实际食材成本 ÷ 净营业额 = 成本率`:`Net sales ${money(netM)}`}</div></div></div>
+      <div class="mini" style="margin-top:10px;">${zh?`每一行都是把各分店「利润大盘」上的数直接加起来（每间店自己的月初/月末库存、手填或自动的进货、手填或 POS 的营业额、招待、员工餐）。${(fc.ent>0||fc.staff>0)&&netM>0?`扣除招待/员工餐前 <b>${pctBefore.toFixed(1)}%</b> → 扣除后 <b>${pct.toFixed(1)}%</b>。`:''}${(()=>{const z=A.rows.filter(x=>!(x.netM>0)&&x.fc.actual>0);return z.length?`<br><span style="color:var(--amber);">${z.map(x=>x.name).join('、')} 这个月有食材成本、但还没有营业额（营业额算 0），所以合计成本率会偏高。</span>`:'';})()}<br>这里不能直接改数字；要改哪间店，点下面表格那一行切过去改，改完这里自动更新。`:''}</div>
+      ${tbl}
+    </div>`;
+}
 function dashCostHTML(){
+  if(isAgg())return dashCostAggHTML();
   const zh=LANG==="zh";const cfg=costCfg();const autoPur=monthPurchases();
   const fc=foodCostFor(costMonth);const pur=fc.pur;const cogs=fc.actual;
   const netM=calcRevenue()/1.06;const pct=netM>0?cogs/netM*100:0;const pctBefore=netM>0?fc.raw/netM*100:0;
@@ -7249,9 +7298,9 @@ function dashCostHTML(){
       <div class="cc-wrap"><div class="cc-g">${gauge}<div class="mini" style="text-align:center;">${zh?`目标 <b>${T}%</b>`:`Target ${T}%`}${canEditTarget()?` · <a href="#" onclick="setFoodTarget();return false;" style="text-decoration:underline;">${zh?'修改':'edit'}</a>`:''}</div><div class="mini" style="text-align:center;margin-top:2px;color:${col};font-weight:700;">${stt==='none'?'':stt==='ok'?(zh?`达标（比目标低 ${(T-pct).toFixed(1)}%）`:'On target'):(zh?`比目标高 ${(pct-T).toFixed(1)}%`:`${(pct-T).toFixed(1)}% over`)}</div></div><div class="cc-b">${bars}<div class="mini" style="margin-top:8px;">${zh?`净营业额 ${money(netM)} · 实耗 ÷ 净营业额 = 成本率`:`Net sales ${money(netM)}`}</div></div></div>
       <div class="mini" style="margin-top:10px;">${zh?`食材成本率 ＝ 实际食材成本 ÷ 净营业额（食物＋饮料＋啤酒，不含 SST）。${(fc.ent>0||fc.staff>0)&&netM>0?`扣除前 <b>${pctBefore.toFixed(1)}%</b> → 扣除后 <b>${pct.toFixed(1)}%</b>。`:''}招待按售价 ${fc.entPct}% 当成本${(canEditTarget()&&finWriter(curOutlet))?` · <a href="#" onclick="setEntPct();return false;" style="text-decoration:underline;">修改</a>`:''}；员工餐到「采购进销 → 员工餐」记成本价。`:''}${fc.oldStaffN?(zh?`<br><span style="color:var(--amber);">招待赠送里另有 ${fc.oldStaffN} 笔原因写「员工餐」的记录（售价 ${money(fc.oldStaffV)}），没有算进扣除，避免重复；请改记到「员工餐」页。</span>`:''):''}</div>
       <div class="grid g3 cc-in" style="margin-top:14px;">
-        <label>${zh?"月初库存 RM":"Opening RM"}<input type="number" inputmode="decimal" step="0.01" value="${cfg.openStock}" onchange="setCostParam('openStock',+this.value)"></label>
+        <label>${zh?"月初库存 RM":"Opening RM"}<input type="number" inputmode="decimal" step="0.01" value="${+(+cfg.openStock||0).toFixed(2)}" onchange="setCostParam('openStock',+this.value)"></label>
         <label>${zh?"本月进货 RM":"Purchases RM"}<input type="number" inputmode="decimal" step="0.01" placeholder="${autoPur.toFixed(2)}" value="${cfg.purOverride!=null?cfg.purOverride:''}" onchange="setCostParam('purOverride',this.value)"></label>
-        <label>${zh?"月末库存 RM":"Closing RM"}<input type="number" inputmode="decimal" step="0.01" value="${cfg.closeStock}" onchange="setCostParam('closeStock',+this.value)"></label></div>
+        <label>${zh?"月末库存 RM":"Closing RM"}<input type="number" inputmode="decimal" step="0.01" value="${+(+cfg.closeStock||0).toFixed(2)}" onchange="setCostParam('closeStock',+this.value)"></label></div>
       ${cfg.legacy?`<div class="mini" style="margin-top:6px;color:var(--amber);">${zh?'上面有旧的手填数（以前版本填的，不分月份）。想改成按月份自动读月末盘点：把月初、月末库存清成 0 再重填。':''}</div>`:''}
       ${(cfg.openAuto||cfg.closeAuto)?`<div class="mini" style="margin-top:6px;color:var(--green);">${zh?`${cfg.openAuto?'月初库存＝上个月月末盘点':''}${cfg.openAuto&&cfg.closeAuto?'；':''}${cfg.closeAuto?'月末库存＝本月月末盘点':''}（自动读取；要改就直接在上面填，填的数优先，清成 0 就回到自动）`:''}</div>`:''}
       <div class="grid g3 cc-in" style="margin-top:10px;"><label style="grid-column:1/-1;">${zh?`${monthLabel2(costMonth)} 净营业额 RM（POS 报表的 NET SALES，不含 SST）`:`Net sales RM (excl. SST)`}<input type="number" inputmode="decimal" step="0.01" value="${revManualNet(costMonth)||''}" placeholder="${zh?'填了就优先用这个数（比 POS 每道菜加总准）':'manual'}" ${(isAgg()||!finWriter(curOutlet))?'disabled':''} onchange="setRevManual(this.value)"></label></div>
@@ -7275,7 +7324,7 @@ function pgDash(){
   </div>
   <div class="seg mtabs" style="margin:6px 0 12px;">${availMonths().map(mm=>`<button class="${mm===costMonth?'active':''}" onclick="setCostMonth('${mm}')">${monthLabel2(mm)}${monthLocked(mm)?' 🔒':''}</button>`).join('')}</div>
   <div class="grid g4">
-    <div class="kpi"><div class="k">${LANG==="zh"?(hasSST()?"净营业额 (剥离SST)":"净营业额"):"Net Sales"}</div><div class="v sm pos">${money(f.net)}</div>${hasSST()?`<div class="s mini">${LANG==="zh"?"含税":"Incl."} ${money(f.gross)}</div>`:`<div class="s mini">${LANG==="zh"?"这间店不收 SST":"No SST"}</div>`}<div class="mini" style="margin-top:3px;opacity:.8;">${(()=>{const s=revenueSrc();return LANG==="zh"?(s==='pos'?`来自 POS 导入的${monthLabel2(costMonth)}销量`:s==='manual'?`${monthLabel2(costMonth)}手填的净营业额（导入 POS 销量后会改用 POS）`:`${monthLabel2(costMonth)}还没有营业额（导入 POS 销量，或在下面「食材成本」里手填净营业额）`):'';})()}</div></div>
+    <div class="kpi"><div class="k">${LANG==="zh"?(hasSST()?"净营业额 (剥离SST)":"净营业额"):"Net Sales"}</div><div class="v sm pos">${money(f.net)}</div>${hasSST()?`<div class="s mini">${LANG==="zh"?"含税":"Incl."} ${money(f.gross)}</div>`:`<div class="s mini">${LANG==="zh"?"这间店不收 SST":"No SST"}</div>`}<div class="mini" style="margin-top:3px;opacity:.8;">${(()=>{if(isAgg()){const A=aggFin();return LANG==="zh"?`各分店加总（${A.nRev}/${A.rows.length} 间店有${monthLabel2(costMonth)}营业额）`:'';}const s=revenueSrc();return LANG==="zh"?(s==='pos'?`来自 POS 导入的${monthLabel2(costMonth)}销量`:s==='manual'?`${monthLabel2(costMonth)}手填的净营业额（导入 POS 销量后会改用 POS）`:`${monthLabel2(costMonth)}还没有营业额（导入 POS 销量，或在下面「食材成本」里手填净营业额）`):'';})()}</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"毛利润":"Gross Profit"}</div><div class="v sm">${money(f.grossProfit)}</div><div class="s mini">${LANG==="zh"?"成本率":"Food%"} ${f.foodPct.toFixed(1)}%</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"净利润":"Net Profit"}</div><div class="v sm ${f.netProfit>=0?'pos':'neg'}">${money(f.netProfit)}</div><div class="s ${f.netProfit>=0?'pos':'neg'}">${LANG==="zh"?"净利率":"Margin"} ${f.netPct.toFixed(1)}%</div><div class="mini" style="margin-top:4px;">${LANG==="zh"?`毛利 ${money(f.grossProfit)} − 开销 ${money(f.opex)}`:''}</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"SST 6% 代收":"SST 6%"}</div>${hasSST()?`<div class="v sm warnc">${money(f.sst)}</div><div class="s mini">${LANG==="zh"?"需另存缴税":"Set aside"}</div>`:`<div class="v sm">RM 0.00</div><div class="s mini">${LANG==="zh"?"这间店不收 SST":"No SST"}</div>`}${canEditTarget()&&!isAgg()?`<div class="mini" style="margin-top:4px;"><a href="javascript:void 0" onclick="toggleSST()">${LANG==="zh"?(hasSST()?"改成不收 SST":"改成有收 SST"):"Change"}</a></div>`:''}</div>
@@ -8650,7 +8699,7 @@ async function syncOpexFromPayroll(){
 function trendChartHTML(){
   const zh=LANG==="zh";
   const ms=[];{let y=+TODAY.slice(0,4),m=+TODAY.slice(5,7);for(let i=0;i<6;i++){ms.unshift(y+'-'+String(m).padStart(2,'0'));m--;if(m<1){m=12;y--;}}}
-  const data=ms.map(m=>{const p=monthlyPnL(m);return {m,rev:p.netRev,cogs:p.cogs,pct:p.foodPctN};});   /* mk236：营业额不含 SST */
+  const data=isAgg()?ms.map(m=>{const rs=eachOutlet(()=>{const p=monthlyPnL(m);return {rev:p.netRev,cogs:p.cogs};});const rev=rs.reduce((q,x)=>q+(+x.rev||0),0),cogs=rs.reduce((q,x)=>q+(+x.cogs||0),0);return {m,rev,cogs,pct:rev>0?cogs/rev*100:0};}):ms.map(m=>{const p=monthlyPnL(m);return {m,rev:p.netRev,cogs:p.cogs,pct:p.foodPctN};});   /* mk236：营业额不含 SST */
   const has=data.some(x=>x.rev>0||x.cogs>0);
   const head=`<div class="fb" style="margin-top:6px;"><h2 class="h" style="margin:0;">${zh?"营业额与食材成本":"Sales vs Food cost"} <span class="tag">${zh?'近 6 个月':'6 months'}</span></h2></div>`;
   if(!has)return head+`<div class="card" style="padding:22px 16px;text-align:center;margin:8px 0 12px;"><div style="font-weight:700;margin-bottom:4px;">${zh?'还没有月度销售数据':'No monthly sales yet'}</div><div class="mini">${zh?'到「月度核算」录入每月菜品销量后，这里会自动画出趋势。':'Enter monthly sales in Monthly Costing.'}</div></div>`;
@@ -9178,7 +9227,7 @@ function playBeep(){
   }catch(e){}
 }
 async function reqNotify(){
-  primeAudio();
+  primeAudio();setTimeout(()=>{try{refreshPushDevState();}catch(e){}},4000);
   if(!('Notification'in window)){alert(LANG==="zh"?"此浏览器不支持通知":"Notifications unsupported");return;}
   let p=Notification.permission;
   if(p!=='granted'){try{p=await Notification.requestPermission();}catch(e){}}
@@ -10227,7 +10276,7 @@ function pgStockLed(embedded){
     ${rows.length>300?`<div class="mini" style="text-align:center;">${zh?`只显示最新 300 条，共 ${rows.length} 条；用上面的筛选缩小范围`:''}</div>`:''}`;
 }
 /* 「手机通知」：设置页里的开启/登记按钮（以前这个按钮只藏在「订单进度」和「调拨申请」的弹窗里，很难找）。iPhone 要先「加到主屏幕」，并且一定要用手点这个按钮，系统才会弹出「允许通知」 */
-function settingsNotifHTML(){const zh=LANG==="zh";
+function settingsNotifHTML(){const zh=LANG==="zh";setTimeout(()=>{try{refreshPushDevState();}catch(e){}},0);
   if(!('Notification'in window))return `<div class="mini">${zh?'这个浏览器不支持通知。iPhone 请先用 Safari 打开，点分享按钮 →「加入主屏幕」，再从主屏幕的图标打开 App。':'Notifications are not supported in this browser.'}</div>`;
   const perm=Notification.permission;
   const permTxt=perm==='granted'?(zh?'✅ 通知已允许':'✅ allowed'):perm==='denied'?(zh?'❌ 通知被拒绝（要去手机「设置 → 通知」里把这个 App 打开）':'❌ denied'):(zh?'尚未开启':'not set');
@@ -10235,7 +10284,13 @@ function settingsNotifHTML(){const zh=LANG==="zh";
   return `<div class="mini">${zh?'新订单、调拨申请、订货单进度，关掉 App 也能收到提醒。每部手机要自己开一次。':'Get alerts even when the app is closed. Enable once per phone.'}</div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;">
       ${roleOk?`<button class="btn brand sm" onclick="reqNotify()">🔔 ${zh?'开启 / 登记本机通知':'Enable / register this device'}</button>`:''}
-      <span class="mini" id="notifStatus">${roleOk?permTxt:(zh?'你的岗位目前不接收后台推送':'Not available for your role')}</span></div>
+      <span class="mini" id="notifStatus">${roleOk?permTxt:(zh?'你的岗位目前不接收后台推送':'Not available for your role')}</span>
+      <button class="btn ghost sm" onclick="testLocalNotify()">${zh?'发一条测试通知':'Send test notification'}</button></div>
+    <div class="mini" id="pushDevState" style="margin-top:8px;"></div>
+    <details class="hintd" style="margin-top:8px;"><summary>${zh?'电脑收不到 / 没有声音？':'No alert on computer?'}</summary><div class="mini" style="line-height:1.7;">${zh?`1. 每台电脑、每个浏览器（Chrome / Edge）都要在这里按一次「开启 / 登记本机通知」，手机登记过不代表电脑也有。<br>
+2. 网页关掉也要收到：浏览器本身不能完全退出。Windows：Chrome 设置 → 系统 → 打开「关闭 Google Chrome 后继续运行后台应用」。Mac：Chrome 要留在 Dock 里开着（按 ⌘Q 完全退出就收不到）。<br>
+3. 声音是电脑系统管的：Windows：设置 → 系统 → 通知 → Google Chrome（或 Microsoft Edge）→ 打开「通知到达时播放声音」，并确认「勿扰 / 专注」没开。Mac：系统设置 → 通知 → Google Chrome（还有一项「Google Chrome Alerts」）→ 允许通知、提醒样式选「横幅」或「提醒」、打开「播放通知声音」，并确认「专注模式」没开。<br>
+4. 按「发一条测试通知」：5 秒内切到别的软件，跳出来又有声音＝电脑设定好了。`:''}</div></details>
     <div class="mini" style="margin-top:10px;">${zh?'iPhone：要先用 Safari 打开本网站 → 点分享按钮 →「加入主屏幕」，然后从主屏幕的图标打开 App，再点上面的按钮，选「允许」。':'iPhone: add this site to the Home Screen first, open it from there, then tap the button and choose Allow.'}</div>`;}
 /* 「界面风格 + 音效」的内容：完整设置页和「只有这一项」的简版设置页共用 */
 function settingsThemeHTML(){return `
@@ -13438,10 +13493,29 @@ function tryShowForcedUpdate(){
   // 弹出后 0.9 秒内的点击不算（避免你正好在点别的东西时，手指落在「确认更新」上被误触发）
   document.getElementById('forceUpdBtn').onclick=(ev)=>{if(Date.now()-_shownAt<900)return;location.replace(location.pathname+'?_ts='+Date.now());};   // 用 replace：不在浏览记录里多垫一页（以前每次更新多一页，iPhone 左边缘滑动就会露出「上一个版本」）
 }
+/* mk265：电脑上网页开着、但你在用别的软件（网页在背景）时，铃声可能被浏览器挡掉、弹窗也看不到 →
+   另外发一条「系统通知」（右下角/右上角那种，声音由电脑的通知设置决定）。和后台推送用同一个 tag，不会出两条。 */
+function updSysNotify(newBuild){
+  try{if(!document.hidden&&document.hasFocus())return;if(!('Notification'in window)||Notification.permission!=='granted')return;
+    const t=LANG==="zh"?'明记 ERP 有新版本':'Meng Kee ERP updated',b=(LANG==="zh"?'已更新到 ':'Now ')+newBuild+(LANG==="zh"?'，点这里打开更新':'. Click to update.');
+    const o={body:b,tag:'version',renotify:true,icon:'icon-192.png',badge:'icon-192.png',data:{url:'./'}};
+    if(_swReg&&_swReg.showNotification)_swReg.showNotification(t,o).catch(()=>{try{new Notification(t,o);}catch(e){}});else new Notification(t,o);
+  }catch(e){}}
+async function pushDeviceState(){   // 这部设备有没有登记后台推送
+  try{if(!('serviceWorker'in navigator)||!('PushManager'in window))return 'nosupport';const r=_swReg||await navigator.serviceWorker.getRegistration();if(!r)return 'nosw';
+    const sub=await r.pushManager.getSubscription();return sub?'yes':'no';}catch(e){return 'err';}}
+async function testLocalNotify(){
+  const zh=LANG==="zh";if(!('Notification'in window))return alert(zh?'这个浏览器不支持通知':'Not supported');
+  if(Notification.permission!=='granted'){const p=await Notification.requestPermission();if(p!=='granted')return alert(zh?'浏览器没有允许通知。请在网址栏左边的锁头图标 → 通知 → 允许。':'Allow notifications in site settings.');}
+  alert(zh?'按「确定」后 5 秒会发一条测试通知。请马上切到别的软件（或把浏览器缩小），看看右下角/右上角有没有跳出来、有没有声音。':'A test notification will appear in 5 seconds. Switch to another app now.');
+  setTimeout(()=>{const t=zh?'明记 ERP 测试通知':'Meng Kee ERP test',o={body:zh?'看到这条＝这台设备的通知是通的':'Notifications work on this device',tag:'test',renotify:true,icon:'icon-192.png',data:{url:'./'}};
+    try{if(_swReg&&_swReg.showNotification)_swReg.showNotification(t,o);else new Notification(t,o);}catch(e){}},5000);}
+async function refreshPushDevState(){const el=document.getElementById('pushDevState');if(!el)return;const zh=LANG==="zh";const s=await pushDeviceState();
+  el.innerHTML=s==='yes'?(zh?'✅ 这台设备已登记后台推送（关掉网页也能收到）':'✅ This device is registered'):s==='no'?(zh?'⚠️ 这台设备<b>还没登记</b>后台推送：请按上面「开启 / 登记本机通知」（每台电脑、每个浏览器都要各按一次）':'⚠️ Not registered on this device'):(zh?'这个浏览器不支持后台推送':'Push not supported');}
 function showUpdateBanner(newBuild){
   const already=_updPending;
   _updPending=true;_updPendingVer=newBuild;updBellRefresh();
-  if(!already)playUpdateChime(); // 只响一次铃，不会因为每次检查都重复响
+  if(!already){playUpdateChime();updSysNotify(newBuild);} // 只响一次铃，不会因为每次检查都重复响
   tryShowForcedUpdate();
 }
 function startUpdateCheck(){
