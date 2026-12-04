@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk265";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk266";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -7361,7 +7361,7 @@ function pgDash(){
     const head=`<div class="fb" style="margin-top:14px;"><h2 class="h" style="margin:0;">${zh?"各分店营业额":"Branch sales"}</h2></div>`;
     if(compare.length<2)return '';
     if(!mx)return head+`<div class="mini" style="margin:6px 2px 12px;">${zh?'各分店还没有营业额数据（录入销量或接上 POS 后会出现）。':'No sales data yet.'}</div>`;
-    return head+`<div class="card" style="padding:6px 14px;margin-top:8px;">${compare.slice().sort((x1,y1)=>y1.net-x1.net).map(c=>`<div style="display:grid;grid-template-columns:96px 1fr 104px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--row-line);font-size:13px;"><span>${c.name}</span><span class="cc-bar"><i style="display:block;height:100%;width:${(c.net/mx*100).toFixed(0)}%;background:var(--brand);border-radius:99px;"></i></span><b style="text-align:right;font-variant-numeric:tabular-nums;">${money(c.net)}</b></div>`).join('')}</div>`;})()}
+    return head+`<div class="card" style="padding:6px 14px;margin-top:8px;">${compare.slice().sort((x1,y1)=>y1.net-x1.net).map(c=>`<div style="display:grid;grid-template-columns:96px 1fr 104px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--row-line);font-size:13px;"><span>${c.name}</span><span class="cc-bar"><i style="display:block;height:100%;width:${(c.net/mx*100).toFixed(0)}%;background:var(--brand);border-radius:99px;"></i></span><b style="text-align:right;font-variant-numeric:tabular-nums;">${money(c.net)}</b></div>`).join('')}<div style="display:grid;grid-template-columns:96px 1fr 104px;gap:10px;align-items:center;padding:11px 0 9px;font-size:14px;font-weight:800;"><span>${zh?'总数':'Total'}</span><span class="mini" style="font-weight:400;">${zh?`${compare.filter(c=>c.net>0).length} 间店有营业额`:''}</span><b style="text-align:right;font-variant-numeric:tabular-nums;">${money(compare.reduce((q,c)=>q+(+c.net||0),0))}</b></div></div>`;})()}
   `;
 }
 function alertList(){
