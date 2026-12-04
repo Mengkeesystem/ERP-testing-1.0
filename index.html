@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk262";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk263";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -2755,6 +2755,7 @@ function pjMeOnce(oid){
     return SUP[nm]=s;};
   const findIn=(cat,name,al)=>{let c=cat.find(x=>x.name===name)||cat.find(x=>meiKey(x.name)===meiKey(name));if(c)return c;
     const a=b.meiAlias[meiKey(al)];if(a)c=cat.find(x=>x.name===a.name);if(c)return c;
+    const rn=b.items.find(i=>i.origName&&(i.origName===name||meiKey(i.origName)===meiKey(name)));if(rn)c=cat.find(x=>x.name===rn.name);if(c)return c;   // 库存里改过名的（mk261 记 origName）→ 用新名字
     const t=_pTok(name);if(!t.cn.size)return null;   // 只认「中文一样、英文有重叠」且只有一个
     const hit=cat.filter(x=>{const u=_pTok(x.name);return _pSame(t.cn,u.cn)&&(t.en.size===0||u.en.size===0||[...t.en].some(w=>u.en.has(w)));});
     return hit.length===1?hit[0]:null;};
