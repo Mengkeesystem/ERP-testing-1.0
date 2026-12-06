@@ -1535,7 +1535,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk270";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk271";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -7327,7 +7327,7 @@ function pgDash(){
   </div>
   <div class="seg mtabs" style="margin:6px 0 12px;">${availMonths().map(mm=>`<button class="${mm===costMonth?'active':''}" onclick="setCostMonth('${mm}')">${monthLabel2(mm)}${monthLocked(mm)?' 🔒':''}</button>`).join('')}</div>
   <div class="grid g4">
-    <div class="kpi"><div class="k">${LANG==="zh"?(hasSST()?"净营业额 (剥离SST)":"净营业额"):"Net Sales"}</div><div class="v sm pos">${money(f.net)}</div>${hasSST()?`<div class="s mini">${LANG==="zh"?"含税":"Incl."} ${money(f.gross)}</div>`:`<div class="s mini">${LANG==="zh"?"这间店不收 SST":"No SST"}</div>`}<div class="mini" style="margin-top:3px;opacity:.8;">${(()=>{if(isAgg()){const A=aggFin();return LANG==="zh"?`各分店加总（${A.nRev}/${A.rows.length} 间店有${monthLabel2(costMonth)}营业额）`:'';}const s=revenueSrc();return LANG==="zh"?(s==='pos'?`来自 POS 导入的${monthLabel2(costMonth)}销量`:s==='manual'?`${monthLabel2(costMonth)}手填的净营业额（导入 POS 销量后会改用 POS）`:`${monthLabel2(costMonth)}还没有营业额（导入 POS 销量，或在下面「食材成本」里手填净营业额）`):'';})()}</div></div>
+    <div class="kpi"><div class="k">${LANG==="zh"?(hasSST()?"净营业额 (剥离SST)":"净营业额"):"Net Sales"}</div><div class="v sm pos">${money(f.net)}</div>${hasSST()?`<div class="s mini">${LANG==="zh"?"含税":"Incl."} ${money(f.gross)}</div>`:`<div class="s mini">${LANG==="zh"?"这间店不收 SST":"No SST"}</div>`}<div class="mini" style="margin-top:3px;opacity:.8;">${(()=>{if(isAgg()){const A=aggFin();return LANG==="zh"?`各分店加总（${A.nRev}/${A.rows.length} 间店有${monthLabel2(costMonth)}营业额）`:'';}const s=revenueSrc();return LANG==="zh"?(s==='pos'?`来自 POS 导入的${monthLabel2(costMonth)}销量`:s==='manual'?`${monthLabel2(costMonth)}手填的 NET SALES（食材成本率用这个算；POS 每道菜的销量只用来算理论成本）`:`${monthLabel2(costMonth)}还没有营业额（导入 POS 销量，或在下面「食材成本」里手填净营业额）`):'';})()}</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"毛利润":"Gross Profit"}</div><div class="v sm">${money(f.grossProfit)}</div><div class="s mini">${LANG==="zh"?"成本率":"Food%"} ${f.foodPct.toFixed(1)}%</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"净利润":"Net Profit"}</div><div class="v sm ${f.netProfit>=0?'pos':'neg'}">${money(f.netProfit)}</div><div class="s ${f.netProfit>=0?'pos':'neg'}">${LANG==="zh"?"净利率":"Margin"} ${f.netPct.toFixed(1)}%</div><div class="mini" style="margin-top:4px;">${LANG==="zh"?`毛利 ${money(f.grossProfit)} − 开销 ${money(f.opex)}`:''}</div></div>
     <div class="kpi"><div class="k">${LANG==="zh"?"SST 6% 代收":"SST 6%"}</div>${hasSST()?`<div class="v sm warnc">${money(f.sst)}</div><div class="s mini">${LANG==="zh"?"需另存缴税":"Set aside"}</div>`:`<div class="v sm">RM 0.00</div><div class="s mini">${LANG==="zh"?"这间店不收 SST":"No SST"}</div>`}${canEditTarget()&&!isAgg()?`<div class="mini" style="margin-top:4px;"><a href="javascript:void 0" onclick="toggleSST()">${LANG==="zh"?(hasSST()?"改成不收 SST":"改成有收 SST"):"Change"}</a></div>`:''}</div>
