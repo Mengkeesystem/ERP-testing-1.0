@@ -1592,5 +1592,9 @@ window.I18N_ROWS=[
 ["家有记录","quán có ghi",""],
 ["怎么算的","Cách tính",""],
 ["进货和营业额怎么取","Lấy số nhập hàng và doanh thu thế nào",""],
+["改名", "Đổi tên", ""],
+["新的品项名称（只改这间店）：", "Tên món hàng mới (chỉ đổi ở quán này):", ""],
+["你的岗位不能改品项名称（只有执行董事、人事经理、运营经理、店面经理、店长可以）。", "Chức vụ của bạn không đổi tên được (chỉ Giám đốc, Quản lý nhân sự, Quản lý vận hành, Quản lý quán, Trưởng quán).", ""],
+["你的岗位不能删除品项（只有执行董事、人事经理、运营经理、店面经理、店长可以）。", "Chức vụ của bạn không xoá được (chỉ Giám đốc, Quản lý nhân sự, Quản lý vận hành, Quản lý quán, Trưởng quán).", ""],
 ];
 window.I18N_WD={"vi": ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"], "my": ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"]};
