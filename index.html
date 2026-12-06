@@ -832,7 +832,7 @@ html.ui2 .dv-row.inv-card,html.ui2 .dv-row.grn-card,html.ui2 .dv-row.ap-card,htm
   html.ui2 table.cardy tbody{display:grid;gap:10px;padding:2px;}
   html.ui2 .card.tbl:has(table.cardy){background:transparent;border:0;box-shadow:none;outline:0;max-height:none;overflow:visible;padding:0;}
   html.ui2 table.cardy tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:13px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);}
-  html.ui2 table.cardy tbody td{display:block;padding:0;border:0;min-width:0;word-break:break-word;font-size:13.5px;background:transparent!important;color:var(--ink)!important;}
+  html.ui2 table.cardy tbody td{display:block;padding:0;border:0;min-width:0;word-break:break-word;white-space:normal!important;overflow-wrap:anywhere;font-size:13.5px;background:transparent!important;color:var(--ink)!important;}
   html.ui2 table.cardy tbody td::before{content:attr(data-l);display:block;font-size:10.5px;color:var(--grey);margin-bottom:1px;font-weight:500;}
   html.ui2 table.cardy tbody td:first-child{grid-column:1/-1;font-size:15.5px;font-weight:700;padding-bottom:6px;border-bottom:1px dashed var(--line);}
   html.ui2 table.cardy tbody td:first-child::before{display:none;}
@@ -840,6 +840,7 @@ html.ui2 .dv-row.inv-card,html.ui2 .dv-row.grn-card,html.ui2 .dv-row.ap-card,htm
   html.ui2 table.cardy tbody td:last-child:has(button),html.ui2 table.cardy tbody td:last-child:has(.ib){grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;padding-top:6px;border-top:1px dashed var(--line);}
   html.ui2 table.cardy tbody td:last-child:has(button)::before,html.ui2 table.cardy tbody td:last-child:has(.ib)::before{display:none;}
   html.ui2 table.cardy tbody td[colspan]{grid-column:1/-1;}
+  html.ui2 table.cardy.audit-tbl tbody td:nth-child(6),html.ui2 table.cardy.audit-tbl tbody td:nth-child(7){grid-column:1/-1;}
   html.ui2 table.cardy tfoot{display:block;margin-top:10px;}html.ui2 table.cardy tfoot tr{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:12px 14px;background:var(--btn);color:#fff;border-radius:var(--radius);}
   html.ui2 table.cardy tfoot td{padding:0;border:0;color:#fff!important;background:transparent!important;font-weight:700;}
   html.ui2 table.cardy tbody tr[style*="background"]{background:var(--soft)!important;}
@@ -1540,7 +1541,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk272";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk273";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -9876,7 +9877,7 @@ function auditMonitorHTML(){
     <select style="${selStyle}" onchange="setAuditBranch(this.value)">${branchOpts}</select>
     <select style="${selStyle}" onchange="setAuditRole(this.value)">${roleOpts}</select>
   </div>
-  <div class="card tbl"><table><thead><tr><th>${LANG==="zh"?"时间":"Time"}</th><th>${LANG==="zh"?"分店":"Branch"}</th><th>${LANG==="zh"?"岗位":"Role"}</th><th>${LANG==="zh"?"类别":"Kind"}</th><th>${LANG==="zh"?"动作":"Action"}</th><th>${LANG==="zh"?"明细":"Detail"}</th><th>${LANG==="zh"?"旧→新":"Old→New"}</th></tr></thead><tbody>
+  <div class="card tbl"><table class="audit-tbl"><thead><tr><th>${LANG==="zh"?"时间":"Time"}</th><th>${LANG==="zh"?"分店":"Branch"}</th><th>${LANG==="zh"?"岗位":"Role"}</th><th>${LANG==="zh"?"类别":"Kind"}</th><th>${LANG==="zh"?"动作":"Action"}</th><th>${LANG==="zh"?"明细":"Detail"}</th><th>${LANG==="zh"?"旧→新":"Old→New"}</th></tr></thead><tbody>
     ${rows.map(a=>{const k=auditKind(a.act);return `<tr><td class="mini">${a.date}</td><td>${oEsc(a._outletName)}</td><td><span class="pill ${rolePill[a._role]||'p-n'}">${oEsc(roleName[a._role]||a._role)}</span></td><td><span class="pill ${k.c}">${k.t}</span></td><td>${oEsc(a.act)}</td><td>${oEsc(a.detail)}</td><td class="mini">${oEsc(a.old)}${a.old||a.new?'→':''}${oEsc(a.new)}</td></tr>`;}).join('')||`<tr><td colspan="7" class="empty">${LANG==="zh"?"暂无符合条件的记录":"No records"}</td></tr>`}
   </tbody></table></div>`;
   return settingsPanel(`🔍 ${LANG==="zh"?"员工操作监察（跨分店审计）":"Staff Activity Monitor"} <span class="mini" style="font-weight:400;">· ${rows.length}</span>`, body);
