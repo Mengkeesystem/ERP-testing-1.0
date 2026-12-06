@@ -1596,5 +1596,6 @@ window.I18N_ROWS=[
 ["新的品项名称（只改这间店）：", "Tên món hàng mới (chỉ đổi ở quán này):", ""],
 ["你的岗位不能改品项名称（只有执行董事、人事经理、运营经理、店面经理、店长可以）。", "Chức vụ của bạn không đổi tên được (chỉ Giám đốc, Quản lý nhân sự, Quản lý vận hành, Quản lý quán, Trưởng quán).", ""],
 ["你的岗位不能删除品项（只有执行董事、人事经理、运营经理、店面经理、店长可以）。", "Chức vụ của bạn không xoá được (chỉ Giám đốc, Quản lý nhân sự, Quản lý vận hành, Quản lý quán, Trưởng quán).", ""],
+["系统自动", "Hệ thống tự làm", ""],
 ];
 window.I18N_WD={"vi": ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"], "my": ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"]};

@@ -1541,7 +1541,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk273";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk274";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -6494,7 +6494,7 @@ function acctCostPanel(){
 }
 function auditLog(act,detail,oldv,newv){
   const who=curUser?(curUser.name+" ("+curUser.email+")"):ROLES[curRole].name;
-  d().audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:curRole,act,detail,old:oldv||"",new:newv||""});
+  const rk=realRole();d().audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:rk,...(curRole!==rk?{asRole:curRole}:{}),act,detail,old:oldv||"",new:newv||""});
 }
 
 /* ================= 渲染框架 ================= */
@@ -8391,7 +8391,7 @@ async function doImportDish(){
   let tot=0;
   for(const oid of targets){const db=DB[oid];if(!db)continue;db.dishCosts=db.dishCosts||[];let added=0;let nid=Math.max(0,...db.dishCosts.map(x=>x.id||0));
     const _nks=new Set(db.dishCosts.map(dishNameKey2));const _bak=db._dishMergeBak||[];const _bkc=new Set(_bak.map(z=>z.code).filter(Boolean)),_bkn=new Set(_bak.map(dishNameKey2));DISH_CATALOG.forEach(x=>{if(db.dishCosts.some(y=>(y.code&&y.code===x.code&&!y.pcode)||(y.cn&&y.cn===x.cn))||_nks.has(dishNameKey2(x))||_bkc.has(x.code)||_bkn.has(dishNameKey2(x))||/合计|total/i.test((x.code||'')+(x.cn||'')))return;nid++;db.dishCosts.push({id:nid,code:x.code,cn:x.cn,en:x.en,price:x.price,ing:(x.ing||[]).map(i=>({...i}))});added++;});
-    if(added){db.audit=db.audit||[];db.audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:curRole,act:"导入菜品成本表",detail:added+(zh?" 道菜":" dishes"),old:"",new:""});await save(oid);tot+=added;}
+    if(added){db.audit=db.audit||[];db.audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:realRole(),act:"导入菜品成本表",detail:added+(zh?" 道菜":" dishes"),old:"",new:""});await save(oid);tot+=added;}
   }
   _aggCache=null;closeM();render();alert(zh?`已导入 ${tot} 道菜（重复已跳过）。`:`Imported ${tot} dishes.`);
 }
@@ -9853,26 +9853,33 @@ function auditKind(act){act=act||'';
   if(/新增|添加|导入|入库|申请|排班|进货|生产|借调|调拨|add|new|apply|import/i.test(act))return {t:LANG==="zh"?"新增":"Add",c:'p-g'};
   return {t:LANG==="zh"?"修改":"Edit",c:'p-a'};
 }
+/* mk274：审计记录的真实岗位——系统自动写的（user='系统'）标成「系统自动」；记录里有邮箱就按白名单里这个人的岗位；
+   以前 auditLog 记的是「岗位预览」的岗位、系统记录没有岗位会被猜成「员工」，所以显示错 */
+function auditRoleOf(a){const u=String(a.user||'');
+  if(a.roleKey==='system'||/^系统/.test(u))return 'system';
+  const m=/\(([^()\s]+@[^()\s]+)\)\s*$/.exec(u);
+  if(m&&Array.isArray(USERS)){const x=USERS.find(y=>String(y.email||'').toLowerCase()===m[1].toLowerCase());if(x&&x.role)return x.role;}
+  return a.roleKey||inferRole(u);}
 function buildCrossAudit(){
   const rows=[];
   OUTLETS.forEach(o=>{const b=DB[o.id];if(!b||!b.audit)return;
-    b.audit.forEach(a=>{rows.push({...a,_outlet:o.id,_outletName:nm(o),_role:a.roleKey||inferRole(a.user)});});
+    b.audit.forEach(a=>{rows.push({...a,_outlet:o.id,_outletName:nm(o),_role:auditRoleOf(a)});});
   });
   rows.sort((x,y)=>String(y.date).localeCompare(String(x.date)));
   return rows;
 }
 function auditMonitorHTML(){
   if(!canEditPerms())return '';
-  const roleName={manager:LANG==="zh"?"店长":"Manager",headchef:LANG==="zh"?"厨师长":"Head Chef",staff:LANG==="zh"?"员工":"Staff"};
-  const rolePill={manager:'p-b',headchef:'p-p',staff:'p-n'};
-  let rows=buildCrossAudit().filter(a=>['manager','headchef','staff'].includes(a._role));
+  const roleName={manager:LANG==="zh"?"店长":"Manager",headchef:LANG==="zh"?"厨师长":"Head Chef",staff:LANG==="zh"?"员工":"Staff",system:LANG==="zh"?"系统自动":"System"};
+  const rolePill={manager:'p-b',headchef:'p-p',staff:'p-n',system:'p-g'};
+  let rows=buildCrossAudit().filter(a=>['manager','headchef','staff','system'].includes(a._role));
   if(auditBranch!=='all')rows=rows.filter(a=>a._outlet===auditBranch);
   if(auditRole!=='all')rows=rows.filter(a=>a._role===auditRole);
   const selStyle="padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-size:12.5px;background:#fff;color:var(--ink);font-weight:600;";
   const branchOpts=`<option value="all">${LANG==="zh"?"全部分店":"All branches"}</option>`+OUTLETS.map(o=>`<option value="${o.id}" ${auditBranch===o.id?'selected':''}>${nm(o)}</option>`).join('');
-  const roleOpts=`<option value="all">${LANG==="zh"?"全部岗位":"All roles"}</option>`+['manager','headchef','staff'].map(r=>`<option value="${r}" ${auditRole===r?'selected':''}>${roleName[r]}</option>`).join('');
+  const roleOpts=`<option value="all">${LANG==="zh"?"全部岗位":"All roles"}</option>`+['manager','headchef','staff','system'].map(r=>`<option value="${r}" ${auditRole===r?'selected':''}>${roleName[r]}</option>`).join('');
   const body=`<div style="margin-bottom:8px;"><button class="btn ghost sm" onclick="refreshAudit()">🔄 ${LANG==="zh"?"刷新":"Refresh"}</button></div>
-  <div class="hint">${LANG==="zh"?"执行董事 / 运营经理专用：查看各分店 店长、厨师长、员工 的新增 · 修改 · 删除操作。可按分店与岗位筛选。":"Owner / Area only: what Managers, Head Chefs & Staff added, edited or deleted, across all branches."}</div>
+  <div class="hint">${LANG==="zh"?"执行董事 / 运营经理专用：查看各分店 店长、厨师长、员工 的新增 · 修改 · 删除操作。可按分店与岗位筛选。「系统自动」＝系统按你的指示自动导入/整理的资料（在执行董事、人事经理或运营经理登录时自动执行），不是员工做的。":"Owner / Area only: what Managers, Head Chefs & Staff added, edited or deleted, across all branches."}</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
     <select style="${selStyle}" onchange="setAuditBranch(this.value)">${branchOpts}</select>
     <select style="${selStyle}" onchange="setAuditRole(this.value)">${roleOpts}</select>
@@ -10844,7 +10851,7 @@ async function doBulkAdd(kind){
     const db=DB[oid];if(!db)continue;let added=0;
     if(kind==='supplier'){db.vendors=db.vendors||[];names.forEach(n=>{if(!db.vendors.some(v=>v.name===n)){db.vendors.push({id:Math.max(0,...db.vendors.map(v=>v.id))+1,name:n,terms:30});added++;}});}
     else{db.items=db.items||[];names.forEach(n=>{if(!db.items.some(i=>i.name===n)){db.items.push({id:Math.max(0,...db.items.map(i=>i.id))+1,name:n,unit:'pcs',buyUnit:'',conv:1,qty:0,cost:0,cat:'其他',par:0,yield:100,batches:[]});added++;}});}
-    if(added>0){db.audit=db.audit||[];db.audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:curRole,act:kind==='supplier'?"批量导入供应商":"批量导入品项",detail:added+(zh?" 项":" items"),old:"",new:""});await save(oid);total+=added;}
+    if(added>0){db.audit=db.audit||[];db.audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:realRole(),act:kind==='supplier'?"批量导入供应商":"批量导入品项",detail:added+(zh?" 项":" items"),old:"",new:""});await save(oid);total+=added;}
   }
   _aggCache=null;closeM();render();
   alert((zh?"已导入 ":"Added ")+total+(zh?" 项（重复已跳过）"+(all?"，已应用到全部分店。":"。"):" (duplicates skipped)."));
@@ -10878,7 +10885,7 @@ async function doImportCatalog(){
     const db=DB[oid];if(!db)continue;db.vendors=db.vendors||[];db.items=db.items||[];let sa=0,ia=0;
     Object.keys(SUPPLIER_CATALOG).forEach(n=>{const tg=(/^[（(]([^）)]+)[）)]/.exec(n)||[])[1];if(!db.vendors.some(v=>v.name===n)&&!(tg&&db.vendors.some(v=>((/^[（(]([^）)]+)[）)]/.exec(v.name)||[])[1])===tg))){db.vendors.push({id:Math.max(0,...db.vendors.map(v=>v.id))+1,name:n,terms:30});sa++;}});
     allItems.forEach(n=>{if(!db.items.some(i=>i.name===n)){db.items.push({id:Math.max(0,...db.items.map(i=>i.id))+1,name:n,unit:'pcs',buyUnit:'',conv:1,qty:0,cost:0,cat:'其他',par:0,yield:100,batches:[]});ia++;}});
-    db.audit=db.audit||[];db.audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:curRole,act:"导入档案目录",detail:(zh?"供应商+":"suppliers+")+sa+(zh?" 品项+":" items+")+ia,old:"",new:""});
+    db.audit=db.audit||[];db.audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:realRole(),act:"导入档案目录",detail:(zh?"供应商+":"suppliers+")+sa+(zh?" 品项+":" items+")+ia,old:"",new:""});
     await save(oid);sTot+=sa;iTot+=ia;
   }
   _aggCache=null;closeM();render();
