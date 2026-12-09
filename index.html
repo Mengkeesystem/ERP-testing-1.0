@@ -1541,7 +1541,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk274";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk275";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -1747,6 +1747,27 @@ async function cloudCommit(key,val,q,baseOverride){
   throw new Error('conflict');
 }
 let _lsFull=false,_lsDismissed=false;    // 手机本机存储空间满了（写不进 localStorage）；每次登录期间只提醒一次
+/* 云端模式的「离线复印本」放 IndexedDB（独立库 erpCache），不再塞进只有约 5MB 的 localStorage（mk275）。
+   云端才是正本；这里只在断网/读云端失败时当后备。IndexedDB 用不了就不留复印本（不影响云端，也不会再弹「备份空间满了」）。 */
+const LC={mem:new Map(),sched:new Set(),q:Promise.resolve(),db:null,bad:false,
+  open(){return this.db||(this.db=new Promise((res,rej)=>{try{const r=indexedDB.open('erpCache',1);r.onupgradeneeded=()=>{r.result.createObjectStore('c');};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}}));},
+  _run(fn){const p=this.q.then(()=>this.open()).then(fn);this.q=p.catch(()=>{});return p;},
+  put(key,str){this.mem.set(key,str);if(this.bad||this.sched.has(key))return;this.sched.add(key);
+    this._run(db=>{this.sched.delete(key);const v=this.mem.get(key);if(v===undefined)return;return new Promise((res,rej)=>{const t=db.transaction('c','readwrite');t.objectStore('c').put(v,key);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});}).catch(()=>{this.sched.delete(key);this.bad=true;});},
+  async get(key){if(this.mem.has(key))return this.mem.get(key);
+    if(!this.bad){try{const v=await this._run(db=>new Promise(res=>{const r=db.transaction('c','readonly').objectStore('c').get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>res(undefined);}));if(typeof v==='string'){this.mem.set(key,v);return v;}}catch(e){this.bad=true;}}
+    try{return localStorage.getItem(key);}catch(e){return null;}},   // 还没搬走的旧复印本
+  del(key){this.mem.delete(key);if(this.bad)return;this._run(db=>new Promise(res=>{const t=db.transaction('c','readwrite');t.objectStore('c').delete(key);t.oncomplete=()=>res();t.onerror=()=>res();t.onabort=()=>res();})).catch(()=>{});},
+  delMatch(re){[...this.mem.keys()].forEach(k=>{if(re.test(k))this.mem.delete(k);});if(this.bad)return;
+    this._run(db=>new Promise(res=>{const t=db.transaction('c','readwrite');const st=t.objectStore('c');const r=st.getAllKeys();r.onsuccess=()=>{(r.result||[]).forEach(k=>{if(re.test(String(k)))st.delete(k);});};t.oncomplete=()=>res();t.onerror=()=>res();t.onabort=()=>res();})).catch(()=>{});},
+  async migrateLegacy(){ // 登录后一次性：把 localStorage 里旧的大份复印本搬进 IndexedDB 再清掉（还有没存完的暂存标记的不碰）
+    try{await this.open();}catch(e){this.bad=true;return;}
+    let ks=[];try{ks=Object.keys(localStorage).filter(k=>/^erpv2:/.test(k));}catch(e){return;}
+    for(const k of ks){try{if(localStorage.getItem('erpPending:'+k)!==null)continue;const v=localStorage.getItem(k);if(v!=null&&!this.mem.has(k))this.put(k,v);}catch(e){}}
+    try{await this.q;}catch(e){}
+    if(this.bad)return;
+    for(const k of ks){try{if(localStorage.getItem('erpPending:'+k)!==null)continue;localStorage.removeItem(k);}catch(e){}}
+  }};
 const _PEND={chain:{},latest:{},fail:new Set(),db:null};
 /* 没存上云端的改动：放进 IndexedDB（空间比 localStorage 大得多）。排队时就先记一份，存上云端才删；这样「正在存的时候被划掉 App」也不会丢。
    记录编号＝账号|key：共用手机上，别人的暂存不会被覆盖或删除。IndexedDB 用不了时退到 localStorage 小记录；两边都不行就在红条上明说。 */
@@ -1868,13 +1889,14 @@ const Store={
     if(CLOUD){
       try{const {data,error}=await _sb.from(CLOUD_TABLE).select('value').eq('key',key).maybeSingle();
         if(error)throw error;
-        if(data){try{localStorage.setItem(key,JSON.stringify(data.value));}catch(_){if(!_lsDismissed)_lsFull=true;}if(MERGE_KEY.test(key)){const q=_cloudWrites[key];if(!(q&&(q.running||q.pending!=null)))_base[key]=data.value;}return {value:JSON.stringify(data.value)};}
+        if(data){const sv=JSON.stringify(data.value);LC.put(key,sv);if(MERGE_KEY.test(key)){const q=_cloudWrites[key];if(!(q&&(q.running||q.pending!=null)))_base[key]=data.value;}return {value:sv};}
       }catch(e){/* 落到本地读取 */}
     }
+    if(CLOUD){const v=await LC.get(key);return v?{value:v}:null;}
     try{const v=localStorage.getItem(key);return v?{value:v}:null;}catch(e){return null;}
   },
   async set(key,val){
-    try{localStorage.setItem(key,val);}catch(e){if(!_lsDismissed)_lsFull=true;try{updateSyncBar();}catch(_){}}   // 先本地保存：界面立即可刷新（空间满了会在顶部提示，不再静默）
+    if(CLOUD)LC.put(key,val);else try{localStorage.setItem(key,val);}catch(e){if(!_lsDismissed)_lsFull=true;try{updateSyncBar();}catch(_){}}   // 先本地保存：界面立即可刷新（空间满了会在顶部提示，不再静默）
     if(CLOUD)queueCloudWrite(key,val);              // 云端后台异步同步：不阻塞界面
     return true;
   }
@@ -2284,14 +2306,14 @@ async function payFetch(key){ // {ok,val}：ok:false = 网络/权限出错，绝
   if(CLOUD&&_sb){
     try{const {data,error}=await _sb.from(CLOUD_TABLE).select('value').eq('key',key).maybeSingle();
       if(error)return {ok:false};
-      if(data){try{localStorage.setItem(key,JSON.stringify(data.value));}catch(_){}if(MERGE_KEY.test(key)){const q=_cloudWrites[key];if(!(q&&(q.running||q.pending!=null)))_base[key]=data.value;}return {ok:true,val:JSON.parse(JSON.stringify(data.value))};}   // 回传一份拷贝：基准(_base)里留的那份不能和内存里正在改的是同一个对象，否则合并会以为「我没改过」
+      if(data){LC.put(key,JSON.stringify(data.value));if(MERGE_KEY.test(key)){const q=_cloudWrites[key];if(!(q&&(q.running||q.pending!=null)))_base[key]=data.value;}return {ok:true,val:JSON.parse(JSON.stringify(data.value))};}   // 回传一份拷贝：基准(_base)里留的那份不能和内存里正在改的是同一个对象，否则合并会以为「我没改过」
       return {ok:true,val:null};
     }catch(e){return {ok:false};}
   }
   try{const v=localStorage.getItem(key);return {ok:true,val:v?JSON.parse(v):null};}catch(e){return {ok:true,val:null};}
 }
 async function payWriteNow(key,obj){ // 迁移用：云端确认写成功才算数
-  try{localStorage.setItem(key,JSON.stringify(obj));}catch(e){}
+  if(CLOUD)LC.put(key,JSON.stringify(obj));else try{localStorage.setItem(key,JSON.stringify(obj));}catch(e){}
   if(CLOUD&&_sb){try{const {error}=await _sb.from(CLOUD_TABLE).upsert({key,value:obj,updated_at:new Date().toISOString()},{onConflict:'key'});return !error;}catch(e){return false;}}
   return true;
 }
@@ -6046,6 +6068,7 @@ function xferCanWithdraw(r){return !!r&&(r.status==='pending'||r.status==='rejec
 function xferPendingForMe(){return isAgg()?[]:XREQ.filter(r=>r.status==='pending'&&r.counter===curOutlet);}
 async function cloudDeleteNow(key){
   try{localStorage.removeItem(key);}catch(e){}
+  if(CLOUD)LC.del(key);
   if(CLOUD&&_sb){try{const {error}=await _sb.from(CLOUD_TABLE).delete().eq('key',key);return !error;}catch(e){return false;}}
   return true;
 }
@@ -6241,11 +6264,12 @@ async function withdrawXreq(id){
 function clearSession(){ // 换人登录/退出时：内存里和本机缓存里不留上一位的数据（尤其薪资）
   try{dropWriteQueues();}catch(e){}
   try{_base={};DB={};PAY_LOADED.clear();PAY_STRIP.clear();PII_LOADED.clear();PII_STRIP.clear();FIN_LOADED.clear();FIN_STRIP.clear();_finNoted=false;CKO={};CKO_FAILED=false;_aggCache=null;XREQ=[];_xreqSig='';_xferInboxOpen=false;if(_xreqPollT){clearInterval(_xreqPollT);_xreqPollT=null;}}catch(e){}
-  try{if(CLOUD){Object.keys(localStorage).filter(k=>k.indexOf('erpv2:payroll:')===0||k.indexOf('erpv2:pii:')===0||k.indexOf('erpv2:fin:')===0||k.indexOf('erpv2:req:')===0).forEach(k=>localStorage.removeItem(k));}}catch(e){}
+  try{if(CLOUD){Object.keys(localStorage).filter(k=>k.indexOf('erpv2:payroll:')===0||k.indexOf('erpv2:pii:')===0||k.indexOf('erpv2:fin:')===0||k.indexOf('erpv2:req:')===0).forEach(k=>localStorage.removeItem(k));LC.delMatch(/^erpv2:(payroll:|pii:|fin:|req:)/);}}catch(e){}
 }
 async function loadDB(){
   clearSession();
   try{await resumePending();}catch(e){}
+  if(CLOUD){try{await LC.migrateLegacy();}catch(e){}}   // 旧的大份本机复印本搬进 IndexedDB（必须在 resumePending 之后）
   try{const _t=document.querySelector('.top'),_h=document.getElementById('pageHost');if(_h&&_t&&_t.style.display!=='none')_h.innerHTML=skelHTML();}catch(e){}
   const pOrders=(typeof loadOrders==='function')?Promise.resolve().then(()=>loadOrders()).catch(()=>{}):Promise.resolve();   // 订单列表和各分店同时去读，不排队
   const dirty=new Set();const mine=myOutlets();   // 只载入自己能碰的分店
