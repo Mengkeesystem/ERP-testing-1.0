@@ -1060,7 +1060,7 @@ html.ui2[data-theme="cn"] .m>button.btn.block.brand{box-shadow:0 -14px 12px 4px 
 <!-- Supabase 云端 SDK（未配置 key 时不影响运行，自动回退本地存储）-->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://kmcdokwiyetlmsrdlgqw.supabase.co" crossorigin>
-<script>try{var _l=localStorage.getItem("erpLang");if(_l==="vi"||_l==="my")document.write('<script src="i18n.js"><\/script>');}catch(e){}</script>
+<script>try{var _l=localStorage.getItem("erpLang");if(_l==="vi"||_l==="my")document.write('<script src="i18n.js"><\/script>');else if(_l==="en")document.write('<script src="i18n-en.js"><\/script>');}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -1458,7 +1458,7 @@ const T={
   zh:{dash:"利润大盘",inv:"库存",proc:"采购进销",ap:"应付账款&发票",ck:"中央厨房",stock:"盘点",waste:"损耗",ent:"招待",bom:"配方成本",opex:"运营开销",payroll:"人事薪资",report:"报表",settings:"设置&审计",
     appTitle:"明记家乡小食店"},
   en:{dash:"Dashboard",inv:"Inventory",proc:"Procurement",ap:"Payables",ck:"Central Kitchen",stock:"Stock Take",waste:"Wastage",ent:"Offers",bom:"Recipe Cost",opex:"OpEx",payroll:"Payroll",report:"Reports",settings:"Settings",
-    appTitle:"Meng Kee Eatery"}
+    appTitle:"Restaurant Meng Kee"}
 };
 function t(k){return (T[LANG][k]||k);}
 /* ---------- 多语言：中文 / English / 越南文 / 缅甸文 ----------
@@ -1469,29 +1469,38 @@ try{const v=localStorage.getItem('erpLang');if(['zh','en','vi','my'].includes(v)
 LANG=(UILANG==='en')?'en':'zh';
 const TR={map:{},re:null,rules:[],tpl:[]};
 const ZHRE=/[一-鿿]/;
+const TRON=()=>UILANG==='vi'||UILANG==='my'||UILANG==='en';
 function trBuild(){
-  if(UILANG!=='vi'&&UILANG!=='my')return;
-  const ix=UILANG==='vi'?1:2,map={},phr=[];
+  if(!TRON())return;
+  const ix=UILANG==='my'?2:1,map={},phr=[];
   const tpl=[];
-  (window.I18N_ROWS||[]).forEach(r=>{if(!Array.isArray(r)||typeof r[0]!=='string')return;   /* mk238：词典里坏掉的一行跳过，不能让整个 App 白屏 */const v=r[ix];if(!v)return;if(r[0].indexOf('{}')>=0){tpl.push([r[0],v]);return;}map[r[0]]=v;if(r[0].length>=3)phr.push(r[0]);});
+  (UILANG==='en'?(window.I18N_EN_ROWS||[]):(window.I18N_ROWS||[])).forEach(r=>{if(!Array.isArray(r)||typeof r[0]!=='string')return;   /* mk238：词典里坏掉的一行跳过，不能让整个 App 白屏 */const v=r[ix];if(!v)return;if(r[0].indexOf('{}')>=0){tpl.push([r[0],v]);return;}map[r[0]]=v;if(r[0].length>=3)phr.push(r[0]);});
   // 带「{}」的词条＝模板：{} 可以是数字/金额/日期等任意内容，整句匹配
   tpl.sort((a,b)=>b[0].replace(/\{\}/g,'').length-a[0].replace(/\{\}/g,'').length);
   TR.tpl=tpl.map(([k,v])=>[new RegExp('^'+k.split('{}').map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('(.+?)')+'$'),v]);
   phr.sort((a,b)=>b.length-a.length);
   TR.map=map;TR.re=phr.length?new RegExp(phr.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g'):null;
-  const wd=(window.I18N_WD||{})[UILANG]||[];const wi={日:0,一:1,二:2,三:3,四:4,五:5,六:6};
+  const wd=UILANG==='en'?['Sun','Mon','Tue','Wed','Thu','Fri','Sat']:((window.I18N_WD||{})[UILANG]||[]);const EM=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];const wi={日:0,一:1,二:2,三:3,四:4,五:5,六:6};
   TR.rules=[
-    [/(\d{4})年(\d{1,2})月/g,(m,y,mo,off)=>UILANG==='vi'?`${off===0?'T':'t'}háng ${mo}/${y}`:`${y} ခုနှစ် ${mo} လ`],
-    [/(\d{1,2})月(\d{1,2})日/g,(m,mo,dd)=>UILANG==='vi'?`${dd}/${mo}`:`${mo} လ ${dd} ရက်`],
+    [/(\d{4})年(\d{1,2})月/g,(m,y,mo,off)=>UILANG==='en'?`${EM[mo-1]||mo} ${y}`:UILANG==='vi'?`${off===0?'T':'t'}háng ${mo}/${y}`:`${y} ခုနှစ် ${mo} လ`],
+    [/(\d{1,2})月(\d{1,2})日/g,(m,mo,dd)=>UILANG==='en'?`${dd} ${EM[mo-1]||mo}`:UILANG==='vi'?`${dd}/${mo}`:`${mo} လ ${dd} ရက်`],
     [/周([日一二三四五六])/g,(m,c)=>wd[wi[c]]||m],
-    [/(\d+)\s*天/g,(m,n)=>UILANG==='vi'?`${n} ngày`:`${n} ရက်`]
+    [/(\d+)\s*天/g,(m,n)=>UILANG==='en'?`${n} day${+n===1?'':'s'}`:UILANG==='vi'?`${n} ngày`:`${n} ရက်`]
   ];
 }
+let _trDish={n:-1,m:{}};
+function trDishMap(){ // English mode: dish names are data; show each dish's own English name (from Recipe Costing) instead of the Chinese one
+  try{let n=0;const arr=[];Object.keys(DB||{}).forEach(o=>{const L=DB[o]&&DB[o].dishCosts;if(Array.isArray(L)){n+=L.length;arr.push(L);}});
+    if(n!==_trDish.n){const m={};arr.forEach(L=>L.forEach(x=>{if(x&&x.cn&&x.en&&ZHRE.test(x.cn)&&!ZHRE.test(x.en))m[String(x.cn).trim()]=String(x.en).trim();}));_trDish={n,m};}
+  }catch(e){}
+  return _trDish.m;
+}
 function trText(s){
-  if(UILANG!=='vi'&&UILANG!=='my')return s;
+  if(!TRON())return s;
   if(!s||!ZHRE.test(s))return s;
   const k=s.trim();
   if(TR.map[k]!==undefined)return s.replace(k,TR.map[k]);
+  if(UILANG==='en'){const dm=trDishMap()[k];if(dm)return s.replace(k,dm);}
   if(k.slice(0,2)==='• ')return s.replace(k,'• '+trText(k.slice(2))); // 说明里的圆点句
   for(const [re,v] of TR.tpl){const m=k.match(re);if(m){let i=0;return s.replace(k,v.replace(/\{\}/g,(mm,off)=>{let t=trText(m[++i]);if(UILANG==='vi'&&off>0&&ZHRE.test(m[i])&&/^[A-ZÀ-Ỹ][a-zà-ỹ]/.test(t))t=t[0].toLowerCase()+t.slice(1);return t;}));}}
   let out=s;
@@ -1505,7 +1514,7 @@ function trText(s){
   return out;
 }
 function trNode(root){
-  if(UILANG!=='vi'&&UILANG!=='my')return;if(!root)return;
+  if(!TRON())return;if(!root)return;
   const fixText=n=>{const v=trText(n.nodeValue);if(v!==n.nodeValue){const p=n.parentNode;if(p&&p.nodeName==='OPTION'&&!p.hasAttribute('value'))p.setAttribute('value',n.nodeValue);n.nodeValue=v;}};   // <option> 的值保持中文原文，存进数据的不是翻译
   if(root.nodeType===3){fixText(root);return;}
   if(root.nodeType!==1&&root.nodeType!==11)return;
@@ -1519,8 +1528,8 @@ function openLangPicker(){
   openForm(`<h3>Language <span class="x" onclick="closeM()">×</span></h3><div style="display:grid;gap:10px;">${L.map(([k,n])=>`<button class="btn ${UILANG===k?'brand':'ghost'} block" onclick="setUILang('${k}')">${n}</button>`).join('')}</div>`);
 }
 (function(){
-  if(UILANG!=='vi'&&UILANG!=='my')return;
-  try{trBuild();}catch(e){console.error('i18n',e);return;}   /* mk238：翻译出错就退回中文，不能白屏 */document.documentElement.lang=UILANG==='vi'?'vi':'my';
+  if(!TRON())return;
+  try{trBuild();}catch(e){console.error('i18n',e);return;}   /* mk238：翻译出错就退回中文，不能白屏 */document.documentElement.lang=UILANG;if(UILANG==='en')document.title='Restaurant Meng Kee · Multi-outlet Inventory System';
   const _al=window.alert.bind(window),_co=window.confirm.bind(window),_pr=window.prompt.bind(window);
   window.alert=m=>_al(trText(String(m)));window.confirm=m=>_co(trText(String(m)));window.prompt=(m,dv)=>_pr(trText(String(m)),dv);
   let q=new Set(),tm=0;
@@ -1541,7 +1550,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk275";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk276";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -9527,7 +9536,7 @@ function invoiceHTML(o){
   const body=rows.map((r,i)=>{const q=+r.q||0,p=+r.price||0;return `<tr><td class="c">${i+1}</td><td>${oEsc(r.d||'').replace(/\n/g,'<br>')}</td><td class="c">${oEsc(r.q)}</td><td class="c">${p?money(p):'-'}</td><td class="c">${p?money(q*p):'-'}</td></tr>`;}).join('')||`<tr><td colspan="5" class="c" style="color:#888;">—</td></tr>`;
   return `<div id="invoiceDoc">
     <div class="inv-head">
-      <div><div class="inv-co">明记家乡小食店 · Meng Kee</div><div class="inv-sub">${zh?'订货单 / PURCHASE ORDER':'PURCHASE ORDER'}</div></div>
+      <div><div class="inv-co">${zh?'明记家乡小食店 · Meng Kee':'Restaurant Meng Kee'}</div><div class="inv-sub">${zh?'订货单 / PURCHASE ORDER':'PURCHASE ORDER'}</div></div>
       <div class="inv-meta"><div><b>No.</b> ${oEsc(o.invoiceNo||'-')}</div><div><b>${zh?'日期':'Date'}:</b> ${dstr}</div></div>
     </div>
     <div class="inv-info">
