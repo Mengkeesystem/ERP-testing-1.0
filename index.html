@@ -1552,7 +1552,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk278";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk279";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -6558,6 +6558,21 @@ function acctCostPanel(){
     return `<tr><td><b>${label}</b></td><td class="mini">${pl}</td><td>${money(cost)}</td><td style="color:${col};font-weight:800;">${pct.toFixed(1)}% <span class="mini">(${tag})</span></td><td class="mini">${t[0]}%–${t[1]}%</td></tr>`;}).join('')}
   </tbody></table></div>`;
 }
+/* mk279：进货单/退货补货/月末盘点「每天逐格录入」的操作记录。以前这三处手输的数字完全没有写进「员工操作监察」（只有拍照识别、旧版订货有）。
+   同一个人 10 分钟内对同一格的连续修改（数量→单价→改数字）合并成一条，免得监察里一格刷出十几条。程序批量写入（拍照识别、复制上一次）另外记一条汇总，不逐格记。 */
+let _auditSkip=false;
+function auditCell(lab,key,detail,oldv,newv){
+  try{if(_auditSkip)return;const D=d();D.audit=D.audit||[];
+    const who=curUser?(curUser.name+" ("+curUser.email+")"):ROLES[curRole].name,now=Date.now(),NONE='（无）';
+    const actOf=(o,n)=>lab+(n===NONE?'删除':(o===NONE?'录入':'修改'));
+    const e=D.audit.slice(0,40).find(a=>a&&a._k===key&&a.user===who&&now-(a._t||0)<600000);
+    if(e){if(e.old===NONE&&newv===NONE){D.audit.splice(D.audit.indexOf(e),1);return;}   // 录入后又清掉＝等于没动，不留记录
+      e.new=newv;e.act=actOf(e.old,newv);e.date=TODAY+" "+new Date().toTimeString().slice(0,5);e._t=now;return;}
+    auditLog(actOf(oldv,newv),detail,oldv,newv);const a=D.audit[0];if(a){a._k=key;a._t=now;}
+  }catch(e){}
+}
+function auditCellTxt(r,fish){if(!r)return '（无）';const q=+r.qty||0,w=+r.weight||0,p=+r.unitPrice||0,a=+r.price||0;if(q<=0&&w<=0)return '（无）';
+  return (fish&&w>0?('重量 '+w+' kg'+(q>0?' · 条数 '+q:'')):('数量 '+q))+' × 单价 '+p+' = RM '+a.toFixed(2);}
 function auditLog(act,detail,oldv,newv){
   const who=curUser?(curUser.name+" ("+curUser.email+")"):ROLES[curRole].name;
   const rk=realRole();d().audit.unshift({date:TODAY+" "+new Date().toTimeString().slice(0,5),user:who,roleKey:rk,...(curRole!==rk?{asRole:curRole}:{}),act,detail,old:oldv||"",new:newv||""});
@@ -11151,11 +11166,12 @@ function gridUnitPrice(mod,sup,cid,month){
 async function setGridQty(mod,sup,cid,date,val){
   const qty=+val||0;const cfg=ledgerCfg(mod);d()[cfg.arr]=d()[cfg.arr]||[];const arr=d()[cfg.arr];
   const cat=gridCatRow(sup,cid);const item=cat?cat.name:'';const unit=gridUnitPrice(mod,sup,cid,date.slice(0,7));
-  let rec=arr.find(r=>r.supplier===sup&&r.cid===cid&&r.date===date);const oldQty=rec?+rec.qty||0:0;
+  let rec=arr.find(r=>r.supplier===sup&&r.cid===cid&&r.date===date);const oldQty=rec?+rec.qty||0:0;const _aOld=auditCellTxt(rec,false);const _aLab=mod==='monthend'?'月末盘点':'退货补货';
   if(qty<=0){if(rec){if(mod==='purchase')unreceivePur(rec);if(mod==='monthend'&&+rec.pcs>0){rec.qty=0;rec.price=0;}else arr.splice(arr.indexOf(rec),1);}}
   else{if(!rec){rec={supplier:sup,date,cid,item,code:cat?cat.code:'',qty:0,weight:0,unitPrice:unit,price:0,note:''};if(mod==='monthend'&&opexPurKey(rec))rec.opex=1;arr.push(rec);}   /* mk246：新建的月末盘点记录若是开销品，打上标记 */
     rec.cid=cid;rec.item=item;rec.unitPrice=unit;rec.qty=qty;rec.price=+(qty*unit).toFixed(2);if(mod==='monthend'){delete rec.cu;delete rec.cq;delete rec.cn;}   /* 多单位显示字段只由卡片视图的 meCount 重新写 */ if(cat){rec.code=cat.code;rec.uom=cat.uom||'';}rec.invoice=gridInv(mod,sup,date);
     if(mod==='purchase'){const dq=qty-oldQty;if(dq>0)invReceive(item,dq,dq*unit,null,null,date);else if(dq<0)invUnreceive(item,-dq,(-dq)*unit,rec);}}
+  {const _r2=(qty<=0)?null:rec,_aNew=auditCellTxt(_r2,false);if(_aNew!==_aOld)auditCell(_aLab,(mod==='monthend'?'m|':'g|')+sup+'|'+cid+'|'+date,sup+' · '+item+' · '+date,_aOld,_aNew);}
   gridRecalc(mod,sup);gridSave(mod,sup); // 即时算合计；存档延后防卡
 }
 async function setGridPrice(mod,sup,cid,val){if(mod==='monthend')return; // 月末盘点单价改自动算，不再手动填
@@ -11171,6 +11187,7 @@ async function setGridCell(mod,sup,cid,date,field,val){
   const cat=gridCatRow(sup,cid);const item=cat?cat.name:'';
   const fish=FISH_SUPPLIERS.includes(sup);
   let rec=arr.find(r=>r.supplier===sup&&r.cid===cid&&r.date===date);
+  const _aOld=auditCellTxt(rec,fish);
   const oldDrive=rec?(fish?+rec.weight||0:+rec.qty||0):0;
   // 只有「驱动数量和价钱都已经填了」的那一笔，才算真的入过库——避免只填一半时
   // 用金额=0 入库把加权成本冲淡；而 invUnreceive 又不会把成本追溯还原，冲淡了就回不来了。
@@ -11192,6 +11209,7 @@ async function setGridCell(mod,sup,cid,date,field,val){
   if(fish)fishPcsAdj(item,(validNow?newQty:0)-(hadValidOld?oldPcs0:0));   // 库存「条数」跟着进货加减（只在这一格真的入过库时）
   if(newQty<=0&&newWeight<=0){const i=arr.indexOf(rec);if(i>=0)arr.splice(i,1);} // 数量、重量都清空才算这格没填
   try{syncPurLot(sup,cid,date);}catch(e){}   // 效期：进货自动生成/更新/删除批次
+  {const _aNew=(newQty<=0&&newWeight<=0)?'（无）':auditCellTxt(rec,fish);if(_aNew!==_aOld)auditCell('进货','p|'+sup+'|'+cid+'|'+date,sup+' · '+item+' · '+date,_aOld,_aNew);}
   gridRecalc(mod,sup);gridSave(mod,sup);
 }
 /* 输入当下(还没存档前)就先更新这一格自己显示的『总数』，存档交给 onchange→setGridCell
@@ -11365,12 +11383,14 @@ async function dvCopyPrev(sup,dt){
   const arr=d().purchases||[];const prev=[...new Set(arr.filter(r=>r.supplier===sup&&r.date<dt).map(r=>r.date))].sort().pop();
   if(!prev)return alert(LANG==="zh"?"前面没有可复制的进货记录":"No earlier day to copy");
   if(!confirm((LANG==="zh"?`把 ${prev} 的进货（数量和单价）复制到 ${dt}？已经填了的品项不会被覆盖。`:`Copy ${prev} to ${dt}? Filled items are kept.`)))return;
-  const src=arr.filter(r=>r.supplier===sup&&r.date===prev).slice();
-  for(const r of src){if(gridRec('purchase',sup,r.cid,dt))continue;
+  const src=arr.filter(r=>r.supplier===sup&&r.date===prev).slice();let _nCopy=0;_auditSkip=true;try{
+  for(const r of src){if(gridRec('purchase',sup,r.cid,dt))continue;_nCopy++;
     // 先设重量/数量（建立记录），最后才设单价：以前先设单价，记录因数量=0 被删，单价就丢了
     if((+r.weight||0)>0)await setGridCell('purchase',sup,r.cid,dt,'weight',r.weight);
     await setGridCell('purchase',sup,r.cid,dt,'qty',r.qty);
     if((+r.unitPrice||0)>0)await setGridCell('purchase',sup,r.cid,dt,'price',r.unitPrice);}
+  }finally{_auditSkip=false;}
+  try{if(_nCopy)auditLog('进货复制上一次',sup+' · '+prev+' → '+dt+' · '+_nCopy+' 项');}catch(e){}
   render();
 }
 window._meDate='';
@@ -11652,10 +11672,12 @@ async function invApply(){
   if(dupRec&&!confirm(zh?`其中 ${dupRec} 项在 ${v.date} 已经有进货记录，写入会覆盖它们的数量和单价。继续？`:`${dupRec} items already have records on ${v.date}; overwrite?`))return;
   const fish=FISH_SUPPLIERS.includes(sup);
   if(v.invoiceNo)await setGridInv('purchase',sup,v.date,v.invoiceNo);
+  _auditSkip=true;try{
   for(const l of on){
     if(fish)await setGridCell('purchase',sup,l.cid,v.date,'weight',+l.qty);else await setGridCell('purchase',sup,l.cid,v.date,'qty',+l.qty);
     await setGridCell('purchase',sup,l.cid,v.date,'price',+l.price||0);
   }
+  }finally{_auditSkip=false;}   // 下面有一条「拍照识别进货」汇总，不逐格记
   d().invScans=d().invScans||[];
   d().invScans.unshift({h:v.sha||'',ah:v.ah||'',ts:TODAY+' '+new Date().toTimeString().slice(0,5),by:invWho(),sup,date:v.date,invoiceNo:v.invoiceNo||'',n:on.length,total:+on.reduce((s,l)=>s+(+l.qty||0)*(+l.price||0),0).toFixed(2)});
   if(d().invScans.length>400)d().invScans.length=400;
