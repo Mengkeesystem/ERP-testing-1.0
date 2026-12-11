@@ -1552,7 +1552,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk279";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk280";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -6277,6 +6277,7 @@ async function submitXferReq(kind){
   }
   if(!(await cloudWriteNow(xferKey(rec),rec)))return alert(zh?"申请没有送出去（网络或权限问题），请稍后再试。":"Request not sent. Try again.");
   XREQ.push(rec);
+  try{auditLog('调拨申请送出',rec.fromName+' → '+rec.toName+' · '+xferDesc(rec));await save();}catch(e){}
   sendXferPush(counter,(zh?'🔁 调拨申请 · ':'🔁 Transfer request · ')+rec.reqByName,xferDesc(rec)+' · '+rec.fromName+' → '+rec.toName);
   closeM();updateXferBell();render();
 }
@@ -6292,6 +6293,7 @@ async function decideXreq(id,status){
   const nr=Object.assign({},f.val,{status,decidedBy:(curUser&&curUser.email)||ROLES[curRole].name,decidedByName:(curUser&&curUser.name)||'',decidedAt:new Date().toISOString(),rejectReason:(reason||'').trim()});
   if(!(await cloudWriteNow(xferKey(nr),nr)))return alert(zh?"没有成功（网络或权限问题），申请状态没有变。":"Failed. Status unchanged.");
   Object.assign(r,nr);
+  try{auditLog(status==='approved'?'调拨申请批准':'调拨申请拒绝',r.fromName+' → '+r.toName+' · '+xferDesc(r)+(reason?' · 原因：'+reason:''));await save();}catch(e){}
   if(status==='approved'){for(const oid of [r.from,r.to]){if(DB[oid]&&canWriteOutlet(oid)&&applyApprovedFor(oid))await save(oid);}}
   sendXferPush(r.reqBy,(status==='approved'?(zh?'✅ 调拨申请已批准 · ':'✅ Approved · '):(zh?'❌ 调拨申请被拒绝 · ':'❌ Rejected · '))+r.counterName,xferDesc(r)+(reason?' · '+reason:''));
   updateXferBell();if(_xferInboxOpen)openXferInbox();render();
@@ -6301,6 +6303,7 @@ async function withdrawXreq(id){
   if(!r||!xferCanWithdraw(r))return;
   if(!confirm(r.status==='pending'?(zh?"撤回这张申请？":"Withdraw this request?"):(zh?"移除这条被拒绝的记录？":"Remove?")))return;
   if(!(await cloudDeleteNow(xferKey(r))))return alert(zh?"没有成功，请稍后再试。":"Failed.");
+  try{auditLog('调拨申请撤回',r.fromName+' → '+r.toName+' · '+xferDesc(r));await save();}catch(e){}
   XREQ=XREQ.filter(x=>x.id!==id);updateXferBell();if(_xferInboxOpen)openXferInbox();render();
 }
 function clearSession(){ // 换人登录/退出时：内存里和本机缓存里不留上一位的数据（尤其薪资）
@@ -6561,6 +6564,9 @@ function acctCostPanel(){
 /* mk279：进货单/退货补货/月末盘点「每天逐格录入」的操作记录。以前这三处手输的数字完全没有写进「员工操作监察」（只有拍照识别、旧版订货有）。
    同一个人 10 分钟内对同一格的连续修改（数量→单价→改数字）合并成一条，免得监察里一格刷出十几条。程序批量写入（拍照识别、复制上一次）另外记一条汇总，不逐格记。 */
 let _auditSkip=false;
+function recWho(){return (curUser&&(curUser.name||curUser.email))||ROLES[curRole].name;}
+function stampRec(r){try{if(r){r.by=recWho();r.ts=TODAY.slice(5)+' '+new Date().toTimeString().slice(0,5);}}catch(e){}}
+function stampHTML(r){if(!r||!r.by)return '';return `<div class="mini" style="opacity:.75;">${LANG==='zh'?'填写':'By'}：${oEsc(r.by)}${r.ts?' · '+oEsc(r.ts):''}</div>`;}
 function auditCell(lab,key,detail,oldv,newv){
   try{if(_auditSkip)return;const D=d();D.audit=D.audit||[];
     const who=curUser?(curUser.name+" ("+curUser.email+")"):ROLES[curRole].name,now=Date.now(),NONE='（无）';
@@ -11169,7 +11175,7 @@ async function setGridQty(mod,sup,cid,date,val){
   let rec=arr.find(r=>r.supplier===sup&&r.cid===cid&&r.date===date);const oldQty=rec?+rec.qty||0:0;const _aOld=auditCellTxt(rec,false);const _aLab=mod==='monthend'?'月末盘点':'退货补货';
   if(qty<=0){if(rec){if(mod==='purchase')unreceivePur(rec);if(mod==='monthend'&&+rec.pcs>0){rec.qty=0;rec.price=0;}else arr.splice(arr.indexOf(rec),1);}}
   else{if(!rec){rec={supplier:sup,date,cid,item,code:cat?cat.code:'',qty:0,weight:0,unitPrice:unit,price:0,note:''};if(mod==='monthend'&&opexPurKey(rec))rec.opex=1;arr.push(rec);}   /* mk246：新建的月末盘点记录若是开销品，打上标记 */
-    rec.cid=cid;rec.item=item;rec.unitPrice=unit;rec.qty=qty;rec.price=+(qty*unit).toFixed(2);if(mod==='monthend'){delete rec.cu;delete rec.cq;delete rec.cn;}   /* 多单位显示字段只由卡片视图的 meCount 重新写 */ if(cat){rec.code=cat.code;rec.uom=cat.uom||'';}rec.invoice=gridInv(mod,sup,date);
+    if(!_auditSkip)stampRec(rec);rec.cid=cid;rec.item=item;rec.unitPrice=unit;rec.qty=qty;rec.price=+(qty*unit).toFixed(2);if(mod==='monthend'){delete rec.cu;delete rec.cq;delete rec.cn;}   /* 多单位显示字段只由卡片视图的 meCount 重新写 */ if(cat){rec.code=cat.code;rec.uom=cat.uom||'';}rec.invoice=gridInv(mod,sup,date);
     if(mod==='purchase'){const dq=qty-oldQty;if(dq>0)invReceive(item,dq,dq*unit,null,null,date);else if(dq<0)invUnreceive(item,-dq,(-dq)*unit,rec);}}
   {const _r2=(qty<=0)?null:rec,_aNew=auditCellTxt(_r2,false);if(_aNew!==_aOld)auditCell(_aLab,(mod==='monthend'?'m|':'g|')+sup+'|'+cid+'|'+date,sup+' · '+item+' · '+date,_aOld,_aNew);}
   gridRecalc(mod,sup);gridSave(mod,sup); // 即时算合计；存档延后防卡
@@ -11199,6 +11205,7 @@ async function setGridCell(mod,sup,cid,date,field,val){
   else if(field==='weight')rec.weight=+val||0;
   if(cat){rec.code=cat.code;rec.uom=cat.uom||'';}
   rec.item=item;rec.invoice=gridInv(mod,sup,date);
+  if(!_auditSkip)stampRec(rec);
   if(hasItemInv(sup,cid)){const ii=itemInv(sup,cid,date);if(ii){rec.invItem=ii;rec.invoice=ii;}}   // mk277：老虎虾自己的发票号
   const newQty=+rec.qty||0,newWeight=+rec.weight||0,newPrice=+rec.unitPrice||0;
   const newDrive=fish?newWeight:newQty;
@@ -11489,7 +11496,7 @@ function dayViewHTML(sup,month){
     const _lk=(w&&!r)?linkSibRec(sup,c.cid,dvDay):null;const dis=(w&&!_lk)?'':'disabled',meta=[c.code,c.uom,c.spec].filter(Boolean).map(oEsc).join(' · ');
     const prevP=priceBefore(sup,c.cid,dvDay);
     return `<div class="dv-row ${r?'has':''}${_lk?' dv-lock':''}" data-prev="${prevP||0}" data-name="${oEsc(((c.code||'')+' '+(c.name||'')).toLowerCase())}">
-      <div><div class="dv-name">${oEsc(c.name||'')}${gridItemActs(mod,sup,c.cid,month)}</div>${meta?`<div class="mini">${meta}</div>`:''}<div class="dv-flag">${priceFlagHTML(prevP,price)}</div>${linkNoteHTML(sup,c.cid,dvDay,r)}${itemInvHTML(sup,c.cid,dvDay,w&&!_lk)}</div>
+      <div><div class="dv-name">${oEsc(c.name||'')}${gridItemActs(mod,sup,c.cid,month)}</div>${meta?`<div class="mini">${meta}</div>`:''}<div class="dv-flag">${priceFlagHTML(prevP,price)}</div>${linkNoteHTML(sup,c.cid,dvDay,r)}${itemInvHTML(sup,c.cid,dvDay,w&&!_lk)}${stampHTML(r)}</div>
       <div class="dv-in gcw">${fish?`<label>${zh?'重量':'Weight'}<input type="number" inputmode="decimal" step="0.01" data-f="weight" value="${wt||''}" ${dis} oninput="dvLive(this)" onchange="dvCommit(this,'${S}','${c.cid}','${dvDay}')"></label>`:''}
         <label>${fish?(zh?'条数':'Pcs'):(zh?'数量':'Qty')}<input type="number" inputmode="decimal" step="0.01" data-f="qty" value="${qty||''}" ${dis} oninput="dvLive(this)" onchange="dvCommit(this,'${S}','${c.cid}','${dvDay}')"></label>
         <label>${zh?'单价 RM':'Price RM'}<input type="number" inputmode="decimal" step="0.01" data-f="price" value="${price||''}" ${dis} oninput="dvLive(this)" onchange="dvCommit(this,'${S}','${c.cid}','${dvDay}')"></label>
