@@ -1552,7 +1552,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk280";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk281";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -8575,7 +8575,7 @@ function pgOpexBody(){
   return `<div class="fb"><h2 class="h" style="margin:0;">${LANG==="zh"?"运营开销 OpEx":"Operating Expenses"}</h2>${canW('opex')&&!locked?`<div style="display:flex;gap:8px;align-items:center;"><button class="btn brand sm" onclick="openM('opex')">${LANG==="zh"?"编辑":"Edit"}</button>${canSeeSalary()?actm([{l:LANG==="zh"?"同步人事薪资":"Sync payroll",on:'syncOpexFromPayroll()'}]):''}</div>`:''}</div>
   <div class="seg mtabs" style="margin-bottom:12px;">${availMonths().map(mm=>`<button class="${mm===m?'active':''}" onclick="setCostMonth('${mm}')">${monthLabel2(mm)}${monthLocked(mm)?' 🔒':''}</button>`).join('')}</div>
   <div class="grid g2 sup-sum"><div class="kpi"><div class="k">${LANG==="zh"?"本月 OpEx 总额":"Total OpEx"}</div><div class="v sm neg">${money(total)}</div><div class="mini">${monthLabel2(m)}${locked?(LANG==="zh"?' · 已锁定':' · locked'):''}</div></div><div class="kpi"><div class="k">${LANG==="zh"?"最大一项":"Largest"}</div><div class="v sm">${(function(){let best=['',0];groups.forEach(([g,rows])=>rows.forEach(([k,z,e])=>{const v=opexEffective(o,m,k);if(v>best[1])best=[LANG==="zh"?z:e,v];}));return best[1]?money(best[1]):'—';})()}</div><div class="mini">${(function(){let best=['',0];groups.forEach(([g,rows])=>rows.forEach(([k,z,e])=>{const v=opexEffective(o,m,k);if(v>best[1])best=[LANG==="zh"?z:e,v];}));return best[0]||'';})()}</div></div></div>
-  <div class="hint">${LANG==="zh"?"运营开销按自然月独立核算，直接带入该月损益与净利。人工成本：薪资总额手动填，EPF/SOCSO/EIS 按薪资总额自动算（可手动改），人头税按外劳人数算；营销/维修/Wi-Fi/垃圾清理/POS月租/会计费/维修杂项这7项直接实时读取「运营开销记录」，加一笔立刻反映，不用同步。":"Per-month OpEx feeds that month's P&L. Labour auto-links to Payroll. Marketing/Maintenance/Misc items live-read from the OpEx Log — no sync needed."}${hideSalary?(LANG==="zh"?" ⚠️ 你的角色只能看人工总数。":" ⚠️ Labour total only."):""}</div>
+  <div class="hint">${LANG==="zh"?"运营开销按自然月独立核算，直接带入该月损益与净利。人工成本：薪资总额手动填，EPF/SOCSO/EIS 按薪资总额自动算（可手动改），人头税按外劳人数算；营销/维修/Wi-Fi/垃圾清理/POS月租/会计费/杂项这7项直接实时读取「运营开销记录」，加一笔立刻反映，不用同步。":"Per-month OpEx feeds that month's P&L. Labour auto-links to Payroll. Marketing/Maintenance/Misc items live-read from the OpEx Log — no sync needed."}${hideSalary?(LANG==="zh"?" ⚠️ 你的角色只能看人工总数。":" ⚠️ Labour total only."):""}</div>
   ${locked?`<div class="al al-b" style="margin-bottom:8px;"><div class="t">🔒 ${LANG==="zh"?monthLabel2(m)+" 已月末锁定":"Locked"}</div>${LANG==="zh"?"该月开销已归档固定；如需修改请到『月度核算』解锁。":"Archived; unlock in Monthly."}</div>`:`<div class="hint" style="margin-bottom:8px;">${own?(LANG==="zh"?"📌 本月为专属开销（与其他月独立）。":"📌 Month-specific."):(LANG==="zh"?"📄 本月沿用默认开销；一旦编辑/同步即建立本月专属副本。":"📄 Using default template.")}</div>`}
   ${(!hideSalary&&canSeeSalary())?`<div class="al ${labourSynced?'al-b':'al-a'}" style="margin-bottom:8px;"><div class="t">${labourSynced?('🔗 '+(LANG==="zh"?"人工成本 已与人事薪资一致":"Labour matches payroll")):('⚠️ '+(LANG==="zh"?"人工成本与人事薪资不一致":"Labour differs from payroll"))}</div>${LANG==="zh"?"人事薪资实际：薪资"+money(pl.salaries)+" · OT"+money(pl.ot)+" · EPF"+money(pl.epf)+" · SOCSO"+money(pl.socso)+" · EIS"+money(pl.eis)+" · 人头税"+money(pl.levy)+(labourSynced?"":"　→ 点『🔗同步人事薪资』填入"):""}</div>`:''}
   ${opexLogBarHTML(m)}
@@ -8604,7 +8604,7 @@ function opexMGroups(){const zh=LANG==="zh";return [
   ["🧴 "+(zh?"耗材（煤气·洗碗水·复印卷纸）":"Consumables"),[["gas",zh?"煤气":"Gas"],["dish",zh?"洗碗水·清洁用品":"Dishwash & cleaning"],["paper",zh?"复印卷纸":"Receipt paper rolls"],["cons",zh?"耗材合计（没分项）":"Consumables (total)"]]],
   ["📣 "+(zh?"营销与广告费":"Marketing"),[["marketing",zh?"营销与广告 Marketing":"Marketing & Ads"]]],
   ["🔧 "+(zh?"维修与保养":"Maintenance"),[["maintenance",zh?"维修与保养 Maintenance":"Maintenance"]]],
-  ["🧾 "+(zh?"日常杂费":"Misc"),[["wifi","Wi-Fi"],["rubbish",zh?"垃圾清理":"Rubbish"],["possaas",zh?"POS 月租":"POS SaaS"],["accounting",zh?"会计费":"Accounting"],["repair",zh?"维修杂项":"Repair"]]],
+  ["🧾 "+(zh?"日常杂费":"Misc"),[["wifi","Wi-Fi"],["rubbish",zh?"垃圾清理":"Rubbish"],["possaas",zh?"POS 月租":"POS SaaS"],["accounting",zh?"会计费":"Accounting"],["repair",zh?"杂项":"Repair"]]],
 ]; }
 const OPEXM_KEYS=["rent","commission","electricity","water","gas","dish","paper","cons","marketing","maintenance","wifi","rubbish","possaas","accounting","repair"];
 function opexMSubtotal(o,month){return OPEXM_KEYS.reduce((s,k)=>s+opexEffective(o,month,k),0);}
@@ -8672,7 +8672,7 @@ function opexLogMonthTotals(month){
   const t={};(d().opexLog||[]).forEach(r=>{if((r.date||'').slice(0,7)!==month)return;t[r.cat]=(t[r.cat]||0)+(+r.amount||0);});
   return t;
 }
-/* 「运营开销记录」里的 7 个类别(营销/维修/Wi-Fi/垃圾清理/POS月租/会计费/维修杂项)是直接实时读取的，
+/* 「运营开销记录」里的 7 个类别(营销/维修/Wi-Fi/垃圾清理/POS月租/会计费/杂项)是直接实时读取的，
    不用同步按钮、不写死进 o[k]——加一笔记录，运营开销/运营开销录入立刻反映最新数字。
    租金/水电/商场抽成不受影响，仍是手动填在 o[k] 里的。 */
 /* 法定人工成本自动算（业主 2026-12-02）：填了「薪资总额」，EPF/SOCSO/EIS 就按马来西亚雇主比例自动算；人头税＝外劳人数×RM154/月。
@@ -10653,7 +10653,7 @@ function openM(type,editId){
       <div class="hint">${LANG==="zh"?"EPF 依国籍自动判定（马来西亚籍有 EPF）。":"Bank details used for the salary bank file export. Statutory deductions auto-calculated in Payroll Run."}</div>
       <button class="btn block brand" onclick="saveEmp()">${LANG==="zh"?"保存员工":"Save"}</button>`,
     opex:`<h3>✎ ${LANG==="zh"?"编辑运营开销":"Edit OpEx"} <span class="tag">${monthLabel2(costMonth)}</span> <span class="x" onclick="closeM()">×</span></h3>
-      <div class="hint" style="margin-bottom:6px;">${LANG==="zh"?"仅修改本月（"+monthLabel2(costMonth)+"）的开销，其他月份不受影响。营销/维修/Wi-Fi/垃圾清理/POS月租/会计费/维修杂项这7项已改成实时读取「运营开销记录」，这里不能改，要去那边加/改记录。":"Edits this month only. Marketing/Maintenance/Misc items are live from the OpEx Log and can't be edited here."}</div>
+      <div class="hint" style="margin-bottom:6px;">${LANG==="zh"?"仅修改本月（"+monthLabel2(costMonth)+"）的开销，其他月份不受影响。营销/维修/Wi-Fi/垃圾清理/POS月租/会计费/杂项这7项已改成实时读取「运营开销记录」，这里不能改，要去那边加/改记录。":"Edits this month only. Marketing/Maintenance/Misc items are live from the OpEx Log and can't be edited here."}</div>
       ${(function(){/* 顺序和「运营开销」页一样：人工成本 → 租金 → 水电 → 耗材 → 营销 → 维修 → 日常杂费，每组有小标题；不在清单里的旧项目放最后 */
       const zh=LANG==='zh',base=curOpex(costMonth)||{};
       const G=[[zh?'人工成本':'Labour',['salaries','epf','socso','eis','levy','ot']],[zh?'租金':'Rent',['rent','commission']],[zh?'水电':'Utilities',['electricity','water']],[zh?'耗材（煤气·洗碗水·复印卷纸）':'Consumables',['gas','dish','paper','cons']],[zh?'营销与广告费':'Marketing',['marketing']],[zh?'维修与保养':'Maintenance',['maintenance']],[zh?'日常杂费':'Misc',['wifi','rubbish','possaas','accounting','repair']]];
@@ -12028,7 +12028,7 @@ const OPEXLOG_CATS=[
   ["rubbish","垃圾清理","Rubbish"],
   ["possaas","POS 月租","POS SaaS"],
   ["accounting","会计费","Accounting"],
-  ["repair","维修杂项","Repair (misc)"],
+  ["repair","杂项","Repair (misc)"],
   ["wages","支粮（员工提早借薪水，只记录，不算开销）","Salary advance (record only)"],
 ];
 function opexLogCatLabel(k){const c=OPEXLOG_CATS.find(x=>x[0]===k);return c?(LANG==="zh"?c[1]:c[2]):(k||'—');}
