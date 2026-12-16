@@ -1552,7 +1552,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk281";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk282";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -10901,7 +10901,7 @@ function backSupplier(){selSupplier=null;render();window.scrollTo(0,0);}
 function goProcSub(p){selSupplier=null;nav(p);}
 
 /* ---- 简易表单弹窗（复用既有 #mbox/#mbg，不干扰 openM）---- */
-const OPEX_ZH={rent:'店面租金',commission:'商场抽成',salaries:'薪资总额',epf:'EPF（雇主）',socso:'SOCSO',eis:'EIS 就业保险',levy:'人头税 Levy',ot:'加班费 OT',utilities:'水电',water:'水费',electric:'电费',gas:'煤气',dish:'洗碗水·清洁用品',paper:'复印卷纸',cons:'耗材合计（没分项）',marketing:'营销',maintenance:'维修',wifi:'Wi-Fi',misc:'杂项',insurance:'保险',accounting:'会计费',pos:'POS 月租',cleaning:'垃圾清理'};
+const OPEX_ZH={rent:'店面租金',commission:'商场抽成',salaries:'薪资总额',epf:'EPF（雇主）',socso:'SOCSO',eis:'EIS 就业保险',levy:'人头税 Levy',ot:'加班费 OT',utilities:'水电',water:'水费',electricity:'电费',electric:'电费',gas:'煤气',dish:'洗碗水·清洁用品',paper:'复印卷纸',cons:'耗材合计（没分项）',marketing:'营销',maintenance:'维修',wifi:'Wi-Fi',misc:'杂项',insurance:'保险',accounting:'会计费',pos:'POS 月租',cleaning:'垃圾清理'};
 /* 弹窗标题前的表情/符号统一去掉（mk93）*/
 function tidyModalTitle(){const h=document.querySelector('#mbox h3');if(!h)return;const n=h.firstChild;if(n&&n.nodeType===3){const t=n.nodeValue.replace(/^[\s\u2190-\u2BFF\u{1F000}-\u{1FFFF}\uFE0F\u200D+]+/u,'');if(t!==n.nodeValue)n.nodeValue=t;}}
 function openForm(html){const mb=document.getElementById('mbox');mb.classList.remove('m-wide');mb.classList.remove('m-rs');mb.style.width='';mb.style.height='';mb.style.minHeight='';mb.dataset.rsKey='';mb.innerHTML=html;document.getElementById('mbg').classList.add('show');tidyModalTitle();}
