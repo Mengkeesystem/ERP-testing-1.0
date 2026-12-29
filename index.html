@@ -1552,7 +1552,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk283";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk284";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -6389,12 +6389,13 @@ function applyRolePermsObj(o){   // 把存下来的岗位权限放进 ROLES（�
   Object.keys(o).forEach(k=>{if(ROLES[k]&&Array.isArray(o[k])){const c=ROLES[k].can;c.length=0;o[k].forEach(x=>c.push(x));}});
   // 保存权限之后才新增的功能模块（例如 temp）：照默认岗位给上，但业主日后在「岗位权限编辑」里拿掉的不会被加回来
   const known=Array.isArray(o._mods)?o._mods:[];
+  if(!o._omOpex&&ROLES.outletmgr&&!ROLES.outletmgr.can.includes('opex'))ROLES.outletmgr.can.push('opex');   /* mk284：店面经理开运营开销（只补一次；之后在「岗位权限编辑」拿掉就不会再加回来） */
   PERM_MODULES.forEach(([mk])=>{if(known.includes(mk))return;Object.keys(ROLES).forEach(k=>{if(_DEF_CAN[k]&&_DEF_CAN[k].includes(mk)&&!ROLES[k].can.includes(mk))ROLES[k].can.push(mk);});});
 }
 async function loadRolePerms(){
   try{const r=await Store.get('erpv2:roleperms');if(r)applyRolePermsObj(JSON.parse(r.value));}catch(e){}
 }
-async function saveRolePerms(){const o={};Object.keys(ROLES).forEach(k=>o[k]=ROLES[k].can.slice());o._mods=PERM_MODULES.map(x=>x[0]);try{await Store.set('erpv2:roleperms',JSON.stringify(o));}catch(e){}}
+async function saveRolePerms(){const o={};Object.keys(ROLES).forEach(k=>o[k]=ROLES[k].can.slice());o._mods=PERM_MODULES.map(x=>x[0]);o._omOpex=1;try{await Store.set('erpv2:roleperms',JSON.stringify(o));}catch(e){}}
 const ALL_ID="ALL"; // 全部分店总和（不含中央厨房）
 function branchIds(){return OUTLETS.filter(o=>!o.ck).map(o=>o.id);}
 function isAgg(){return curOutlet===ALL_ID;}
@@ -10666,6 +10667,7 @@ function openM(type,editId){
       <div id="sugList"></div>`,
   };
   document.getElementById('mbox').innerHTML=F[type]||'';tidyModalTitle();
+  if(type==='opex')lockLabourInputs();
   document.getElementById('mbg').classList.add('show');
   if(type==='stocktake')stTheory();
   if(type==='suggest')sugList();
@@ -10856,13 +10858,21 @@ async function saveLeaveApp(){
   d().leaves.unshift({id:Date.now(),empId:+document.getElementById('lv_emp').value,type:document.getElementById('lv_type').value,from,to,days,reason:document.getElementById('lv_reason').value||"—",status:"待批准"});
   auditLog("请假申请","","","待批准");await save();closeM();render();
 }
+/* mk284：店面经理可以改运营开销，但人工成本（薪资/EPF/SOCSO/EIS/人头税/OT/算法/外劳人数）只能看不能改 */
+function canEditLabour(){return curRole!=='outletmgr'&&!(curUser&&curUser.role==='outletmgr');}
+function lockLabourInputs(){
+  if(canEditLabour())return;
+  [...LABOUR_KEYS,'foreign'].forEach(k=>{const el=document.getElementById('ox_'+k);if(el)el.disabled=true;});
+  ['auto','manual'].forEach(m=>{const b=document.getElementById('oxmb_'+m);if(b)b.disabled=true;});
+  const first=document.getElementById('ox_salaries');if(first&&first.closest('.fr'))first.closest('.fr').insertAdjacentHTML('beforebegin',`<div class="mini" style="margin:4px 0;">${LANG==="zh"?"🔒 人工成本只能看，要改请找运营经理":"Labour cost is read-only for your role"}</div>`);
+}
 async function saveOpex(){
   if(monthLocked(costMonth))return alert(LANG==="zh"?"本月已锁定。":"Locked.");
   const o=materializeOpex(costMonth);['hostel','eis','dish','paper','cons'].forEach(k=>{if(!(k in o))o[k]=0;});
   const md=(document.getElementById('ox_mode')||{}).value||labourMode(o,costMonth);
-  Object.keys(o).forEach(k=>{if(typeof OPEXLOG_CATS!=='undefined'&&OPEXLOG_CATS.some(c=>c[0]===k))return;if(md==='auto'&&opexIsAuto(k))return;   /* 自动模式：不动之前手填的数，切回手动还找得回来 */
+  Object.keys(o).forEach(k=>{if(typeof OPEXLOG_CATS!=='undefined'&&OPEXLOG_CATS.some(c=>c[0]===k))return;if(!canEditLabour()&&LABOUR_KEYS.includes(k))return;if(md==='auto'&&opexIsAuto(k))return;   /* 自动模式：不动之前手填的数，切回手动还找得回来 */
     const el=document.getElementById('ox_'+k);if(el)o[k]=+el.value||0;});
-  {const fe=document.getElementById('ox_foreign');d().labourCfg=d().labourCfg||{};
+  if(canEditLabour()){const fe=document.getElementById('ox_foreign');d().labourCfg=d().labourCfg||{};
    const c=Object.assign({},d().labourCfg[costMonth],{mode:md});if(fe)c.foreign=Math.max(0,Math.floor(+fe.value||0));d().labourCfg[costMonth]=c;}
   auditLog("修改OpEx","运营开销更新 "+monthLabel2(costMonth),"","");await save();closeM();render();
 }

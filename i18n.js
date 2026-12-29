@@ -639,6 +639,7 @@ window.I18N_ROWS=[
 ["人头税 Levy", "Thuế đầu người (Levy)", "Levy လူကြိုက်ခွန်"],
 ["加班费 OT", "Tiền tăng ca OT", "အချိန်ပိုကြေး OT"],
 ["店面租金", "Tiền thuê mặt bằng", "ဆိုင်ငှားခ"],
+["🔒 人工成本只能看，要改请找运营经理", "🔒 Chi phí nhân công chỉ được xem, muốn sửa thì hỏi Quản lý vận hành", ""],
 ["员工宿舍", "Ký túc xá nhân viên", ""],
 ["商场抽成", "Hoa hồng trung tâm thương mại", "ရှော့ပင်းမောလ်ကော်မရှင်"],
 ["水电煤气", "Điện nước gas", "ရေ/မီး/ဂတ်စ်"],

@@ -638,6 +638,7 @@ window.I18N_EN_ROWS=[
 ["人头税 Levy","Foreign worker levy"],
 ["加班费 OT","Overtime (OT)"],
 ["店面租金","Shop rent"],
+["🔒 人工成本只能看，要改请找运营经理","🔒 Labour cost is view-only. Ask the Operations Manager to change it"],
 ["员工宿舍","Staff hostel"],
 ["商场抽成","Mall commission"],
 ["水电煤气","Utilities & gas"],
