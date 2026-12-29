@@ -638,6 +638,7 @@ window.I18N_EN_ROWS=[
 ["人头税 Levy","Foreign worker levy"],
 ["加班费 OT","Overtime (OT)"],
 ["店面租金","Shop rent"],
+["员工宿舍","Staff hostel"],
 ["商场抽成","Mall commission"],
 ["水电煤气","Utilities & gas"],
 ["电费 TNB","Electricity (TNB)"],
