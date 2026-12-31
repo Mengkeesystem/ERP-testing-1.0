@@ -427,11 +427,123 @@ begin
   end if;
 end $$;
 
+-- ===== 人工成本把关（触发器，mk286 起）=====
+-- 店面经理/店长可以改运营开销，但人工成本（薪资/EPF/SOCSO/EIS/人头税/OT、自动手动算法、外劳人数）只能看。
+-- 网页已经锁了；这里是数据库那一层：就算绕过网页直接改，这几个数也会被「默默改回原来的值」，
+-- 同一次存档里的其他改动（租金、水电、进货…）照常存进去，不会整笔失败、不会丢资料。
+--   · 执行董事/人事经理/运营经理：不受限；中央经理在中央厨房不受限；没有登录身份的写入（SQL 编辑器/服务端）放行。
+--   · erpv2:fin:<店>（各月开销 + 开销模板）：店面经理/店长的人工成本改不动；删掉某个月也会补回来。
+--     新月份第一次建立时，人工成本照网页的做法从「更早的最近一个月」（没有就用默认模板）复制。
+--   · erpv2:<店>（整包里的 labourCfg＝自动/手动、外劳人数）：上面那几种管理员以外的岗位都改不动。
+create or replace function public.erp_num(v jsonb)
+returns numeric
+language sql immutable
+as $$
+  select case
+    when jsonb_typeof(v) = 'number' then (v #>> '{}')::numeric
+    when jsonb_typeof(v) = 'string' and (v #>> '{}') ~ '^\s*-?\d+(\.\d+)?\s*$' then trim(v #>> '{}')::numeric
+    else 0 end;
+$$;
+
+create or replace function public.erp_labour_fix(nv jsonb, src jsonb)
+returns jsonb
+language plpgsql immutable
+as $$
+declare k text; res jsonb; s jsonb;
+begin
+  res := case when jsonb_typeof(nv) = 'object' then nv else '{}'::jsonb end;
+  s   := case when jsonb_typeof(src) = 'object' then src else '{}'::jsonb end;
+  foreach k in array array['salaries','ot','epf','socso','eis','levy'] loop
+    if public.erp_num(res->k) <> public.erp_num(s->k) then
+      if s ? k then res := jsonb_set(res, array[k], s->k, true);
+      else res := res - k; end if;
+    end if;
+  end loop;
+  return res;
+end;
+$$;
+
+create or replace function public.erp_labour_guard()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  r     text;
+  isfin boolean;
+  oldv  jsonb;
+  oldm  jsonb;
+  newm  jsonb;
+  res   jsonb := '{}'::jsonb;
+  tmpl  jsonb;
+  prev  jsonb;
+  m     text;
+begin
+  select u.role into r from public.erp_users u where u.email = public.my_email() and u.active = true;
+  if r is null or r in ('owner','hrmgr','area') then return new; end if;
+  if tg_op = 'UPDATE' and old.key is distinct from new.key then raise exception '这个记录的名称不能改'; end if;
+  if r = 'ckmgr' and new.key like '%ck' then return new; end if;
+  -- upsert 到已有 key 时会先跑一次 INSERT：这种交给后面的 UPDATE 规则（这里改了 new 会影响后面的值）
+  if tg_op = 'INSERT' and exists(select 1 from public.erp_store s where s.key = new.key) then return new; end if;
+  isfin := new.key like 'erpv2:fin:%';
+  oldv := case when tg_op = 'UPDATE' and jsonb_typeof(old.value) = 'object' then old.value else '{}'::jsonb end;
+  if jsonb_typeof(new.value) is distinct from 'object' then
+    -- 不拒绝存档（拒绝会让那台手机丢掉这次的改动）：原本是正常资料就保留原来的，否则照存
+    if tg_op = 'UPDATE' and jsonb_typeof(old.value) = 'object' then new.value := old.value; end if;
+    return new;
+  end if;
+
+  if not isfin then
+    if (new.value->'labourCfg') is distinct from (oldv->'labourCfg') then
+      if oldv ? 'labourCfg' then new.value := jsonb_set(new.value, '{labourCfg}', oldv->'labourCfg', true);
+      else new.value := new.value - 'labourCfg'; end if;
+    end if;
+    return new;
+  end if;
+
+  if r not in ('outletmgr','manager') then return new; end if;   -- 其他能写到这里的岗位不在这次限制内
+
+  -- 默认模板
+  if jsonb_typeof(new.value->'opex') = 'object' then
+    new.value := jsonb_set(new.value, '{opex}', public.erp_labour_fix(new.value->'opex', oldv->'opex'), true);
+  elsif oldv ? 'opex' then
+    new.value := jsonb_set(new.value, '{opex}', oldv->'opex', true);
+  end if;
+  tmpl := coalesce(new.value->'opex', '{}'::jsonb);
+
+  -- 各月开销（按月份从早到晚处理，新月份的人工成本来源＝更早的最近一个月）
+  oldm := case when jsonb_typeof(oldv->'opexByMonth') = 'object' then oldv->'opexByMonth' else '{}'::jsonb end;
+  newm := case when jsonb_typeof(new.value->'opexByMonth') = 'object' then new.value->'opexByMonth' else '{}'::jsonb end;
+  for m in select k from (select jsonb_object_keys(oldm) as k union select jsonb_object_keys(newm)) t order by k collate "C" loop
+    if oldm ? m and newm ? m then
+      prev := public.erp_labour_fix(newm->m, oldm->m);
+    elsif oldm ? m then
+      prev := oldm->m;                                            -- 月份被删掉：补回来
+    else
+      prev := public.erp_labour_fix(newm->m, coalesce(prev, tmpl));
+    end if;
+    res := jsonb_set(res, array[m], prev, true);
+  end loop;
+  if res <> '{}'::jsonb or new.value ? 'opexByMonth' then
+    new.value := jsonb_set(new.value, '{opexByMonth}', res, true);
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists erp_labour_guard on public.erp_store;
+create trigger erp_labour_guard
+  before insert or update on public.erp_store
+  for each row when (new.key ~ '^erpv2:(fin:)?(b([1-9]|1[01])|ck)$')
+  execute function public.erp_labour_guard();
+
 -- ===== 跑之前先检查：这条应该是 0 行（有结果就是有账号的分店栏位是空的/不对，先去「设置→账号权限」改好）=====
 -- select email, role, outlet from public.erp_users
 --  where active = true
 --    and role in ('outletmgr','manager','headchef','staff')
 --    and (outlet is null or outlet not in ('b1','b2','b3','b4','b5','b6','b7','b8','b9','b10','b11'));
+
+-- 只想关掉「人工成本把关」(mk286)，跑这一行：
+-- drop trigger if exists erp_labour_guard on public.erp_store;
 
 -- ===== 如果出问题要还原成「白名单内都能读写」(救急用)，跑下面这几行 =====
 -- drop policy if exists "erp_store key-locked select" on public.erp_store; drop policy if exists "erp_store key-locked insert" on public.erp_store;

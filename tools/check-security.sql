@@ -16,9 +16,9 @@ with c as (
          (select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname ilike '%receipt%')::text,
          case when exists(select 1 from storage.buckets where id='receipts') then '4' else '0' end
   union all select 7, '分店上锁/把关/推送登记用的函数个数',
-         (select count(distinct proname) from pg_proc where proname in ('erp_key_ok','is_whitelisted','is_admin','erp_req_guard','erp_orders_guard','erp_strip_rcv','erp_del_ok','erp_users_guard','erp_receipt_ok','erp_push_register','erp_push_unregister'))::text, '11'
-  union all select 8, '触发器个数（erp_req_guard、erp_orders_guard、erp_users_guard）',
-         (select count(distinct tgname) from pg_trigger where not tgisinternal and tgname in ('erp_req_guard','erp_orders_guard','erp_users_guard'))::text, '3'
+         (select count(distinct proname) from pg_proc where proname in ('erp_key_ok','is_whitelisted','is_admin','erp_req_guard','erp_orders_guard','erp_strip_rcv','erp_del_ok','erp_users_guard','erp_receipt_ok','erp_push_register','erp_push_unregister','erp_num','erp_labour_fix','erp_labour_guard'))::text, '14'
+  union all select 8, '触发器个数（erp_req_guard、erp_orders_guard、erp_users_guard、erp_labour_guard）',
+         (select count(distinct tgname) from pg_trigger where not tgisinternal and tgname in ('erp_req_guard','erp_orders_guard','erp_users_guard','erp_labour_guard'))::text, '4'
   union all select 9, '漏网的「全部动作(ALL)」宽松规则条数',
          (select count(*) from pg_policies where cmd='ALL' and ((schemaname='public' and tablename like 'erp\_%') or (schemaname='storage' and tablename='objects' and policyname ilike '%receipt%')))::text, '0'
   union all select 10, '在用的执行董事账号数（至少 1 个）',
