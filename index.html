@@ -1552,7 +1552,7 @@ function statusOf(d){if(d<=14)return{t:"健康",e:"Fresh",c:"p-g"};if(d<=30)retu
 function stTxt(s){return LANG==="zh"?s.t:s.e;}
 
 /* ================= 数据种子 ================= */
-const BUILD="1111mk284";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
+const BUILD="1111mk285";  // 版本标记：页面右上/网格提示可见，用来确认已载入最新版
 const SEED_VERSION="bh-master-2026-09-1";  // 版本变更→下次载入自动重置为最新主数据（仅本店云端）
 function seed(outletId){
   const isCK = outletId==="ck";
@@ -10858,8 +10858,8 @@ async function saveLeaveApp(){
   d().leaves.unshift({id:Date.now(),empId:+document.getElementById('lv_emp').value,type:document.getElementById('lv_type').value,from,to,days,reason:document.getElementById('lv_reason').value||"—",status:"待批准"});
   auditLog("请假申请","","","待批准");await save();closeM();render();
 }
-/* mk284：店面经理可以改运营开销，但人工成本（薪资/EPF/SOCSO/EIS/人头税/OT/算法/外劳人数）只能看不能改 */
-function canEditLabour(){return curRole!=='outletmgr'&&!(curUser&&curUser.role==='outletmgr');}
+/* mk284/285：店面经理、店长可以改运营开销，但人工成本（薪资/EPF/SOCSO/EIS/人头税/OT/算法/外劳人数）只能看不能改 */
+function canEditLabour(){const no=['outletmgr','manager'];return !no.includes(curRole)&&!(curUser&&no.includes(curUser.role));}
 function lockLabourInputs(){
   if(canEditLabour())return;
   [...LABOUR_KEYS,'foreign'].forEach(k=>{const el=document.getElementById('ox_'+k);if(el)el.disabled=true;});
